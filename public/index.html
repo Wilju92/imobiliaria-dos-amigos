@@ -112,6 +112,36 @@ dialog::backdrop{background:#0008}
 .db{padding:14px 18px 18px}
 .db table{width:100%;border-collapse:collapse;font-size:15px}
 .db td{padding:4px 0;border-bottom:1px solid var(--line)}.db td+td{text-align:right;white-space:nowrap;font-weight:700}
+
+/* tela de jogo: jogadores no alto, tabuleiro, patrimônio embaixo */
+#game.wrap{padding-top:10px;padding-bottom:10px;max-width:980px}
+.pbar{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;align-items:stretch}
+.pchip{flex:1 0 auto;min-width:130px;display:flex;align-items:center;gap:8px;background:var(--paper);border-radius:12px;padding:6px 10px;border:3px solid transparent}
+.pchip.now{border-color:var(--sun)}
+.pchip svg{width:20px;height:27px;flex:none}
+.pchip .nn{font-weight:800;font-size:14px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.pchip .mm{font-size:13px;white-space:nowrap;color:var(--mute)}.pchip .mm.neg{color:#d32f2f}
+.pbar .tools{flex:none;display:flex;gap:6px;align-items:center}.pbar .tools .pot{color:#fff}
+.pbar .tools .btn{min-height:40px;padding:4px 12px;font-size:14px}
+.board{--s:min(100%,calc(100svh - 200px));width:var(--s);min-width:min(100%,340px)}
+.mybar{margin-top:10px;background:var(--paper);border-radius:14px;padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.mybar .who{display:flex;align-items:center;gap:8px}.mybar .who svg{width:24px;height:32px}
+.mybar .money{font-size:26px}.mybar .money.neg{color:#d32f2f}
+.mybar .chips{margin:0;flex:1}
+.mybar .chip{cursor:pointer;border:0;font:inherit;font-size:13px;padding:4px 9px;min-height:32px}
+.mini{font-size:clamp(10px,1.6cqi,13px);opacity:.75;max-width:46ch;line-height:1.3}.mini p{margin:0}
+.sp .bd{display:flex;align-items:center;justify-content:center;gap:1px;flex-wrap:wrap}
+.sp.l .bd,.sp.r .bd{flex-direction:column}
+.hs{width:clamp(4px,1.1cqi,9px);aspect-ratio:1;background:#2e9a4a;border:1px solid #fff}
+.hs.hotel{background:#c62828;width:clamp(7px,1.9cqi,15px)}
+#negbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,400px);z-index:10;background:var(--paper);color:var(--ink);border-radius:16px;box-shadow:0 20px 50px #000a;padding:16px 18px;border:3px solid var(--sun)}
+#negbox h3{font-size:22px;display:flex;justify-content:space-between;gap:8px}
+#negbox .clock{font-variant-numeric:tabular-nums;color:#c62828}
+#negbox p{margin:8px 0}
+#negbox .big{font-family:"Baloo 2";font-size:26px;font-weight:800}
+.num{display:flex;align-items:center;gap:6px}
+.num input{width:110px;min-height:44px;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--paper2);color:var(--ink);font-weight:800}
+#dacts{display:grid;gap:8px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -161,21 +191,12 @@ dialog::backdrop{background:#0008}
 </section>
 
 <section id="game" class="wrap" style="display:none">
-  <div class="top">
-    <h1>Imobiliária dos Amigos</h1>
-    <span id="gcode" class="pot"></span>
-    <button class="btn alt" id="newBtn">Nova partida</button>
-  </div>
-  <div class="layout">
-    <div class="bwrap" id="bwrap"><div class="board" id="board"></div><div id="toks"></div></div>
-    <aside class="side">
-      <div id="pcards" class="side"></div>
-      <div class="log"><h3>Últimas jogadas</h3><div id="log"></div></div>
-    </aside>
-  </div>
+  <div class="pbar" id="pbar"></div>
+  <div class="bwrap" id="bwrap"><div class="board" id="board"></div><div id="toks"></div><div id="negbox" hidden></div></div>
+  <div class="mybar" id="mybar"></div>
 </section>
 
-<dialog id="dlg"><div class="dh" id="dh"><h3 id="dt"></h3></div><div class="db"><table id="dtab"></table><p style="text-align:right;margin:12px 0 0"><button class="btn alt" id="dclose">Fechar</button></p></div></dialog>
+<dialog id="dlg"><div class="dh" id="dh"><h3 id="dt"></h3></div><div class="db"><table id="dtab"></table><div id="dacts"></div><p class="err" id="derr" role="status"></p><p style="text-align:right;margin:12px 0 0"><button class="btn alt" id="dclose">Fechar</button></p></div></dialog>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/tabuleiro.js"></script>
@@ -246,7 +267,7 @@ function buildBoard(){
     const inner=s.t==="p"?`<span class="bd"></span><span class="nm">${s.n}</span><span class="pr">${fmt(s.p)}</span>`
       :`<span class="ic" aria-hidden="true">${ICON[s.t]}</span><span class="nm">${s.n}</span>${s.p?`<span class="pr">${fmt(s.p)}</span>`:""}${s.v?`<span class="pr">${fmt(s.v)}</span>`:""}`;
     return`<button class="sp ${sd}" data-i="${i}" style="grid-row:${r+1};grid-column:${c+1}${g}">${inner}<span class="own" hidden></span></button>`}).join("")+
-  `<div class="center"><h2>Imobiliária dos Amigos</h2><div class="turn" id="turn"></div><div class="dice"><div class="die" id="d1"></div><div class="die" id="d2"></div></div><div class="msg" id="msg" role="status"></div><div class="acts" id="acts"></div><div class="pot" id="pot"></div></div>`;
+  `<div class="center"><h2 style="font-size:clamp(16px,3.6cqi,30px)">Imobiliária dos Amigos</h2><div class="turn" id="turn"></div><div class="dice"><div class="die" id="d1"></div><div class="die" id="d2"></div></div><div class="msg" id="msg" role="status"></div><div class="acts" id="acts"></div><div class="pot" id="pot"></div><div class="mini" id="mini"></div></div>`;
 }
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 function drawDie(el,n){el.innerHTML=Array.from({length:9},(_,k)=>`<i class="${PIPS[n].includes(k)?"on":""}"></i>`).join("")}
@@ -272,36 +293,91 @@ function animate(){
 }
 const ro=new ResizeObserver(()=>{if(R?.game)placeTokens()});ro.observe(document.body);
 
+const myIdx=()=>R.game.players.findIndex(p=>p.pid===me);
+const groupOf=g=>SP.map((s,i)=>s.g===g?i:-1).filter(i=>i>=0);
+const mil=v=>`R$ ${(v*1000).toLocaleString("pt-BR")}`;
 function renderGame(){
-  const g=R.game,p=g.players[g.turn],mine=p.pid===me;
-  $("gcode").textContent="Sala "+R.code;$("newBtn").style.display=R.host===me?"":"none";
+  const g=R.game,p=g.players[g.turn],mine=p.pid===me,mi=myIdx();
+  // jogadores no alto
+  $("pbar").innerHTML=g.players.map((q,k)=>{const on=R.lobby.find(x=>x.pid===q.pid)?.online;
+    return`<div class="pchip ${k===g.turn?"now":""}">${pin(q.color)}<div><div class="nn">${esc(q.name)}${q.pid===me?" (você)":""}</div><div class="mm ${q.money<0?"neg":""}"><span class="dot ${on?"":"off"}" style="display:inline-block;width:7px;height:7px"></span> ${fmt(q.money)}${q.jail?' · <span class="tag">Preso</span>':""}</div></div></div>`}).join("")+
+    `<div class="tools"><span class="pot">Sala ${esc(R.code)}</span>${R.host===me?`<button class="btn alt" id="newBtn">${armed?"Confirmar?":"Nova partida"}</button>`:""}</div>`;
+  // centro
   $("turn").innerHTML=`${pin(p.color)}<span>${mine?"Sua vez!":"Vez de "+esc(p.name)}</span>`;
-  if(g.seq!==lastSeq){for(const[id,n]of[["d1",g.dice[0]],["d2",g.dice[1]]]){const el=$(id);drawDie(el,n);if(lastSeq>=0){el.classList.remove("roll");void el.offsetWidth;el.classList.add("roll")}}lastSeq=g.seq}
+  if(g.seq!==lastSeq){if(g.dice.join()!==lastDice){for(const[id,n]of[["d1",g.dice[0]],["d2",g.dice[1]]]){const el=$(id);drawDie(el,n);if(lastSeq>=0){el.classList.remove("roll");void el.offsetWidth;el.classList.add("roll")}}lastDice=g.dice.join()}lastSeq=g.seq}
   $("msg").textContent=g.msg;$("pot").textContent=`Acumulado do Feriado: ${fmt(g.pot)}`;
+  $("mini").innerHTML=g.log.slice(0,3).map(t=>`<p>${esc(t)}</p>`).join("");
   const a=$("acts"),online=R.lobby.find(x=>x.pid===p.pid)?.online;
-  if(!mine)a.innerHTML=`<span class="wait">Aguardando ${esc(p.name)}…</span>${online?"":` <button class="btn alt" data-a="force">Passar a vez (desconectado)</button>`}`;
+  if(g.neg)a.innerHTML=`<span class="wait">Jogo pausado</span>`;
+  else if(!mine)a.innerHTML=`<span class="wait">Aguardando ${esc(p.name)}…</span>${online?"":` <button class="btn alt" data-a="force">Passar a vez (desconectado)</button>`}`;
   else if(g.phase==="roll")a.innerHTML=`<button class="btn" data-a="roll">Rolar dados</button>`;
   else if(g.phase==="buy"){const s=SP[p.pos];a.innerHTML=`<button class="btn" data-a="buy" ${p.money<s.p?"disabled":""}>Comprar por ${fmt(s.p)}</button><button class="btn alt" data-a="skip">Não comprar</button>`}
   else if(g.phase==="jail")a.innerHTML=`<select id="guess" aria-label="Soma cantada">${Array.from({length:11},(_,k)=>`<option ${k+2===7?"selected":""}>${k+2}</option>`).join("")}</select><button class="btn" data-a="esc">Tentar fugir</button>`;
   else a.innerHTML=`<button class="btn" data-a="next">Passar a vez</button>`;
+  // dono e casas em cada casa do tabuleiro
   document.querySelectorAll(".sp").forEach(el=>{const i=+el.dataset.i,o=g.own[i],d=el.querySelector(".own");
-    if(o!==undefined){d.hidden=false;d.style.setProperty("--o",g.players[o].color)}else d.hidden=true});
-  $("pcards").innerHTML=g.players.map((q,k)=>{const props=Object.keys(g.own).filter(i=>g.own[i]===k).map(Number).sort((a,b)=>a-b),on=R.lobby.find(x=>x.pid===q.pid)?.online;
-    return`<div class="pc ${k===g.turn?"now":""}"><div class="h">${pin(q.color)}<span class="dot ${on?"":"off"}"></span><b>${esc(q.name)}${q.pid===me?" (você)":""}</b>${q.jail?'<span class="tag">Preso</span>':""}<span class="m ${q.money<0?"neg":""}">${fmt(q.money)}</span></div>
-    ${props.length?`<div class="chips">${props.map(i=>`<span class="chip" style="--g:${SP[i].g?G[SP[i].g]:"#555"}">${SP[i].n}</span>`).join("")}</div>`:""}</div>`}).join("");
-  $("log").innerHTML=g.log.map(t=>`<p>${esc(t)}</p>`).join("");
-  animate();
+    if(o!==undefined){d.hidden=false;d.style.setProperty("--o",g.players[o].color)}else d.hidden=true;
+    const bd=el.querySelector(".bd");if(bd){const h=g.houses[i]||0;bd.innerHTML=h===5?'<i class="hs hotel"></i>':'<i class="hs"></i>'.repeat(h)}});
+  // meu patrimônio embaixo
+  if(mi>=0){const q=g.players[mi],props=Object.keys(g.own).filter(i=>g.own[i]===mi).map(Number).sort((x,y)=>x-y);
+    $("mybar").innerHTML=`<div class="who">${pin(q.color)}<div><div class="note">Seu dinheiro</div><div class="money ${q.money<0?"neg":""}">${fmt(q.money)}</div></div></div>
+    <div class="chips">${props.length?props.map(i=>{const h=g.houses[i]||0;return`<button class="chip" data-sp="${i}" style="--g:${SP[i].g?G[SP[i].g]:"#555"}">${SP[i].n}${h?` · ${h===5?"hotel":h+(h>1?" casas":" casa")}`:""}</button>`}).join(""):'<span class="note">Você ainda não comprou nenhuma propriedade.</span>'}</div>`}
+  renderNeg();animate();
+  if(openSp!==null&&$("dlg").open)fillSpace(openSp);
 }
+/* ---------- Negociação ---------- */
+let negEnd=0,clockT=null;
+function renderNeg(){
+  const g=R.game,n=g.neg,box=$("negbox");
+  clearInterval(clockT);
+  if(!n){box.hidden=true;return}
+  box.hidden=false;negEnd=performance.now()+n.left;
+  const s=SP[n.i],B=g.players[n.buyer],O=g.players[n.owner],mi=myIdx(),meP=g.players[mi];
+  let h="";
+  if(n.stage==="deal"){
+    const party=mi===n.buyer||mi===n.owner,other=mi===n.buyer?O:B;
+    h=`<h3><span>Negociação</span><span class="clock" id="nclock"></span></h3>
+    <p><b>${esc(B.name)}</b> quer comprar <b>${esc(s.n)}</b> de <b>${esc(O.name)}</b>. O jogo fica pausado até o acordo.</p>
+    <p>Proposta atual, feita por ${esc(g.players[n.by].name)}:<br><span class="big">${fmt(n.value)}</span></p>`;
+    if(party){
+      h+=(mi!==n.by?`<p><button class="btn" data-n="accept">Aceitar ${fmt(n.value)}</button></p>`:`<p class="note">Esperando ${esc(other.name)} responder.</p>`)+
+      `<div class="num"><input type="number" id="nval" min="10" step="10" value="${n.value}" aria-label="Novo valor em mil reais"><span>mil</span><button class="btn alt" data-n="counter">${mi===n.by?"Mudar oferta":"Contraproposta"}</button></div>
+      <p><button class="btn alt" data-n="cancel">Desistir do acordo</button></p>`;
+    }else h+=`<p class="note">Se eles fecharem, abre um leilão e você pode cobrir a oferta.</p>`;
+  }else{
+    const L=g.players[n.leader];
+    h=`<h3><span>Leilão: ${esc(s.n)}</span><span class="clock" id="nclock"></span></h3>
+    <p>Maior lance, de <b>${esc(L.name)}</b>:<br><span class="big">${fmt(n.value)}</span></p>`;
+    if(mi===n.owner)h+=`<p class="note">Você é o dono: o valor do maior lance vai para você.</p>`;
+    else if(meP?.jail)h+=`<p class="note">Quem está preso não pode dar lance.</p>`;
+    else if(mi>=0){h+=`<div class="acts" style="justify-content:flex-start">${[10,50,100].map(x=>`<button class="btn" data-n="bid" data-v="${n.value+x}" ${n.value+x>meP.money?"disabled":""}>+${x} mil</button>`).join("")}</div>
+      <div class="num" style="margin-top:8px"><input type="number" id="nval" min="${n.value+10}" step="10" value="${n.value+10}" aria-label="Lance em mil reais"><span>mil</span><button class="btn alt" data-n="bid">Dar lance</button></div>
+      <p class="note">Cada lance reinicia o relógio de 10 segundos. Lance mínimo: mais R$ 10 mil. Lance dado não pode ser desfeito.</p>`}
+  }
+  h+=`<p class="err" id="nerr"></p>`;
+  const focused=document.activeElement?.id==="nval"?$("nval").value:null;
+  box.innerHTML=h;if(focused!==null&&$("nval")){$("nval").value=focused;$("nval").focus()}
+  const tick=()=>{const left=Math.max(0,negEnd-performance.now()),sec=Math.ceil(left/1000);const c=$("nclock");if(c)c.textContent=`${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}`};
+  tick();clockT=setInterval(tick,250);
+}
+$("negbox").addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(!b)return;
+  const kind=b.dataset.n,value=b.dataset.v?+b.dataset.v:+($("nval")?.value||0);
+  sock.emit("resposta",{kind,value},r=>{if(r.err&&$("nerr"))$("nerr").textContent=r.err})});
 $("board").addEventListener("click",e=>{
   const b=e.target.closest("[data-a]");
   if(b){b.disabled=true;sock.emit("acao",{a:b.dataset.a,guess:$("guess")?.value},r=>{if(r.err){$("msg").textContent=r.err;b.disabled=false}});return}
   const c=e.target.closest(".sp");if(c)showSpace(+c.dataset.i);
 });
-function showSpace(i){
-  const s=SP[i],g=R.game,o=g?.own[i];
+$("mybar").addEventListener("click",e=>{const c=e.target.closest("[data-sp]");if(c)showSpace(+c.dataset.sp)});
+let openSp=null;
+function showSpace(i){openSp=i;$("derr").textContent="";fillSpace(i);if(!$("dlg").open)$("dlg").showModal()}
+function fillSpace(i){
+  const s=SP[i],g=R?.game,o=g?.own[i],mi=g?myIdx():-1,h=g?.houses[i]||0;
   $("dh").style.setProperty("--g",s.g?G[s.g]:"#0e4744");$("dt").textContent=s.n;
   const rows=[];
-  if(s.t==="p")rows.push(["Grupo",GN[s.g]],["Preço",fmt(s.p)],["Aluguel",fmt(s.r)],["Aluguel com o grupo todo",fmt(s.r*2)],["Casas por rodada",(s.g==="roxo"||s.g==="rosa")?"até 2":"até 3 com o grupo todo"]);
+  if(s.t==="p"){rows.push(["Grupo",`${GN[s.g]} (${groupOf(s.g).length} ruas)`],["Preço",fmt(s.p)],["Aluguel",fmt(s.rent[0])],["Aluguel com o grupo todo",fmt(s.rent[0]*2)],
+    ["Com 1 casa",fmt(s.rent[1])],["Com 2 casas",fmt(s.rent[2])],["Com 3 casas",fmt(s.rent[3])],["Com 4 casas",fmt(s.rent[4])],["Com hotel",fmt(s.rent[5])],["Cada casa custa",fmt(s.h)]);
+    if(g)rows.push(["Construído",h===5?"hotel":h?h+(h>1?" casas":" casa"):"nada"])}
   else if(s.t==="c")rows.push(["Preço",fmt(s.p)],["Aluguel","soma dos dados × R$ 5 mil × companhias do dono"]);
   else if(s.t==="sr")rows.push(["Sorte","você recebe do Banco"],["Revés","você paga, e o valor vai para o Feriado"]);
   else if(s.t==="fer")rows.push(["Acumulado agora",fmt(g?g.pot:0)]);
@@ -310,13 +386,28 @@ function showSpace(i){
   else if(s.v)rows.push(["Valor",fmt(s.v)]);
   if(g&&(s.t==="p"||s.t==="c"))rows.push(["Dono",o===undefined?"Banco (à venda)":g.players[o].name]);
   $("dtab").innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("");
-  $("dlg").showModal();
+  let acts="";
+  if(g&&o!==undefined&&mi>=0){
+    if(o===mi&&s.t==="p"){
+      const lim=groupOf(s.g).length===3?3:2;
+      acts+=`<button class="btn" data-d="construir" ${h>=5?"disabled":""}>${h===4?"Construir hotel":"Construir casa"} (${fmt(s.h)})</button>`;
+      if(h)acts+=`<button class="btn alt" data-d="vender">Vender ${h===5?"hotel":"uma casa"} ao Banco (${fmt(Math.round(s.h/2))})</button>`;
+      acts+=`<p class="note" style="margin:0">Você pode fazer até ${lim} construções por rodada neste grupo, na sua vez. Já fez ${g.turn===mi?g.built:0} nesta rodada.</p>`;
+    }else if(o!==mi&&!g.neg){
+      acts+=`<div class="num"><input type="number" id="dval" min="10" step="10" value="${s.p}" aria-label="Oferta em mil reais"><span>mil</span><button class="btn" data-d="negociar">Negociar com ${esc(g.players[o].name)}</button></div>
+      <p class="note" style="margin:0">O jogo pausa por até 2 minutos para vocês chegarem a um acordo. Depois abre um leilão para os outros.</p>`;
+    }
+  }
+  $("dacts").innerHTML=acts;
 }
+$("dacts").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b)return;const ev=b.dataset.d;
+  sock.emit(ev,{i:openSp,value:+($("dval")?.value||0)},r=>{if(r.err)$("derr").textContent=r.err;else{$("derr").textContent="";if(ev==="negociar")$("dlg").close()}})});
 $("dclose").addEventListener("click",()=>$("dlg").close());
-let armed=false;
-$("newBtn").addEventListener("click",()=>{
-  if(!armed){armed=true;$("newBtn").textContent="Confirmar: encerrar partida?";setTimeout(()=>{armed=false;$("newBtn").textContent="Nova partida"},4000);return}
-  armed=false;$("newBtn").textContent="Nova partida";sock.emit("nova",{});
+$("dlg").addEventListener("close",()=>{openSp=null});
+let armed=false,lastDice="";
+$("pbar").addEventListener("click",e=>{if(e.target.id!=="newBtn")return;
+  if(!armed){armed=true;e.target.textContent="Confirmar?";setTimeout(()=>{armed=false;const b=$("newBtn");if(b)b.textContent="Nova partida"},4000);return}
+  armed=false;sock.emit("nova",{});
 });
 
 function show(){

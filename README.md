@@ -13,7 +13,10 @@ Cada jogador começa com **R$ 2.558.000**.
 - Dinheiro dos reveses do Sorte ou Revés vai para o acumulado do **Feriado**.
 - Na Prisão, o jogador "canta" a soma dos dados; se acertar, paga R$ 50 mil de propina e sai andando.
 
-Ainda faltam: casas (2 por rodada, 3 com o grupo completo), leilões, negociações, empréstimos entre jogadores e falência.
+- Casas: escolha a rua; precisa ter o grupo todo; até 2 construções por rodada (3 em grupos de 3 ruas); 4 casas e depois hotel.
+- Negociação: clique numa propriedade com dono, faça uma oferta; o jogo pausa por até 120 s. Fechado o acordo, abre um leilão de 10 s (reinicia a cada lance, mínimo de R$ 10 mil a mais).
+
+Ainda faltam: venda de casas com remanejamento, empréstimos entre jogadores e falência.
 
 ## Rodar no computador
 ```

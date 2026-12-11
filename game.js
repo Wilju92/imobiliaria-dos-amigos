@@ -1,6 +1,12 @@
 // Lógica do jogo (roda só no servidor). Valores em "mil reais".
 const G = { roxo: 1, ceu: 1, rosa: 1, lar: 1, ver: 1, ama: 1, vde: 1, azu: 1 };
-const P = (n, g, p) => ({ t: "p", n, g, p, r: Math.round(p / 10) });
+// Aluguel: [sem casa, 1, 2, 3, 4 casas, hotel]. Tabela própria do jogo.
+const r5 = (v) => Math.max(5, Math.round(v / 5) * 5);
+const P = (n, g, p) => {
+  const base = Math.max(4, Math.round(p / 12));
+  const h = p <= 120 ? 50 : p <= 200 ? 100 : p <= 280 ? 150 : 200;
+  return { t: "p", n, g, p, h, rent: [base, ...[5, 14, 38, 50, 62].map((m) => r5(base * m))] };
+};
 const SR = { t: "sr", n: "Sorte ou Revés" };
 const C = (n) => ({ t: "c", n, p: 180 });
 const SP = [
@@ -13,7 +19,8 @@ const CARDS = [
   [1, "Ganhou um bolão com os amigos", 100], [1, "Restituição do imposto", 50], [1, "Herança de uma tia distante", 150], [1, "Vendeu o carro velho", 80], [1, "Prêmio de melhor vizinho", 40], [1, "Bônus no trabalho", 120],
   [0, "Multa de trânsito", 30], [0, "Conserto do carro", 50], [0, "Consulta no dentista", 80], [0, "Churrasco saiu caro", 40], [0, "Celular caiu na piscina", 60], [0, "Reforma do telhado", 100],
 ];
-const START = 2558, GO = 200, BRIBE = 50;
+const START = 2558, GO = 200, BRIBE = 50, NEG_MS = 120e3, BID_MS = 10e3, STEP = 10;
+const groupOf = (g) => SP.map((s, i) => (s.g === g ? i : -1)).filter((i) => i >= 0);
 const fmt = (v) => (v < 0 ? "-" : "") + "R$ " + (Math.abs(v) * 1000).toLocaleString("pt-BR");
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 
@@ -21,7 +28,7 @@ function newGame(lobby) {
   const order = [...lobby].sort(() => Math.random() - 0.5);
   const g = {
     players: order.map((p) => ({ pid: p.pid, name: p.name, color: p.color, pos: 0, money: START, jail: false, out: false })),
-    own: {}, turn: 0, pot: 0, phase: "roll", dice: [1, 1], dbl: 0, again: false, log: [], msg: "", seq: 0,
+    own: {}, houses: {}, built: 0, neg: null, turn: 0, pot: 0, phase: "roll", dice: [1, 1], dbl: 0, again: false, log: [], msg: "", seq: 0,
   };
   log(g, `Partida começou! Ordem: ${order.map((p) => p.name).join(", ")}.`);
   g.msg = `Vez de ${g.players[0].name}. Role os dados!`;
@@ -32,8 +39,10 @@ const cur = (g) => g.players[g.turn];
 function rentOf(g, i, sum) {
   const s = SP[i], o = g.own[i];
   if (s.t === "c") { const n = Object.keys(g.own).filter((k) => SP[k].t === "c" && g.own[k] === o).length; return sum * 5 * n; }
-  const all = SP.every((x, k) => x.g !== s.g || g.own[k] === o);
-  return all ? s.r * 2 : s.r;
+  const h = g.houses[i] || 0;
+  if (h) return s.rent[h];
+  const all = groupOf(s.g).every((k) => g.own[k] === o);
+  return all ? s.rent[0] * 2 : s.rent[0];
 }
 function move(g, n) {
   const p = cur(g);
@@ -67,7 +76,7 @@ function finish(g) {
   if (g.again && !p.jail) { g.phase = "roll"; g.msg += " Tirou dupla, joga de novo!"; } else g.phase = "end";
 }
 function nextTurn(g) {
-  g.dbl = 0; g.again = false; let n = g.turn;
+  g.dbl = 0; g.again = false; g.built = 0; let n = g.turn;
   do n = (n + 1) % g.players.length; while (g.players[n].out);
   g.turn = n; const p = cur(g);
   g.phase = p.jail ? "jail" : "roll";
@@ -76,6 +85,7 @@ function nextTurn(g) {
 // a: roll | buy | skip | esc | next | force (passar a vez de quem caiu)
 function act(g, idx, a, guess) {
   const p = cur(g);
+  if (g.neg) return "Jogo pausado: há uma negociação em andamento.";
   if (a === "force") { if (idx === g.turn) return "Não pode."; log(g, `A vez de ${p.name} foi passada (sem conexão).`); if (g.phase === "buy") g.phase = "end"; nextTurn(g); g.seq++; return; }
   if (idx !== g.turn) return "Não é a sua vez.";
   if (a === "roll" && g.phase === "roll") {
@@ -96,4 +106,97 @@ function act(g, idx, a, guess) {
   else return "Ação inválida agora.";
   g.seq++;
 }
-module.exports = { SP, START, newGame, act };
+
+/* ---------- Casas ---------- */
+function canBuild(g, idx, i) {
+  const s = SP[i], p = g.players[idx];
+  if (!s || s.t !== "p") return "Só dá para construir em ruas.";
+  if (g.neg) return "Jogo pausado: há uma negociação em andamento.";
+  if (idx !== g.turn) return "Você só constrói na sua vez.";
+  if (g.own[i] !== idx) return "Essa rua não é sua.";
+  const grp = groupOf(s.g);
+  if (!grp.every((k) => g.own[k] === idx)) return `Você precisa ter todas as ruas do grupo (${grp.map((k) => SP[k].n).join(", ")}).`;
+  if ((g.houses[i] || 0) >= 5) return "Essa rua já tem hotel.";
+  const lim = grp.length === 3 ? 3 : 2;
+  if (g.built >= lim) return `Limite de ${lim} construções nesta rodada.`;
+  if (p.money < s.h) return "Dinheiro insuficiente.";
+  return null;
+}
+function build(g, idx, i) {
+  const err = canBuild(g, idx, i); if (err) return err;
+  const s = SP[i], p = g.players[idx];
+  p.money -= s.h; g.houses[i] = (g.houses[i] || 0) + 1; g.built++;
+  log(g, `${p.name} construiu ${g.houses[i] === 5 ? "um hotel" : "uma casa"} em ${s.n} (${fmt(s.h)}).`);
+  g.seq++;
+}
+function sellHouse(g, idx, i) {
+  const s = SP[i], p = g.players[idx];
+  if (!s || s.t !== "p" || g.own[i] !== idx) return "Essa rua não é sua.";
+  if (!g.houses[i]) return "Essa rua não tem casas.";
+  if (g.neg) return "Jogo pausado: há uma negociação em andamento.";
+  const v = Math.round(s.h / 2);
+  g.houses[i]--; if (!g.houses[i]) delete g.houses[i];
+  p.money += v; log(g, `${p.name} vendeu uma construção de ${s.n} ao Banco por ${fmt(v)}.`);
+  g.seq++;
+}
+
+/* ---------- Negociação e leilão ---------- */
+const okVal = (v) => Number.isInteger(v) && v >= STEP && v % STEP === 0;
+function negStart(g, idx, i, value, now) {
+  const s = SP[i], b = g.players[idx], o = g.own[i];
+  value = Math.round(+value);
+  if (g.neg) return "Já existe uma negociação em andamento.";
+  if (!s || (s.t !== "p" && s.t !== "c") || o === undefined) return "Essa propriedade não tem dono.";
+  if (o === idx) return "Essa propriedade já é sua.";
+  if (b.jail || g.players[o].jail) return "Ninguém preso pode negociar.";
+  if (s.g && groupOf(s.g).some((k) => g.houses[k])) return "O dono precisa vender as casas desse grupo antes de negociar.";
+  if (!okVal(value)) return "A oferta precisa ser em múltiplos de R$ 10 mil.";
+  if (value > b.money) return "Você não tem esse dinheiro.";
+  g.neg = { stage: "deal", i, buyer: idx, owner: o, value, by: idx, deadline: now + NEG_MS };
+  g.msg = `Jogo pausado: ${b.name} quer comprar ${s.n} de ${g.players[o].name} por ${fmt(value)}.`;
+  log(g, g.msg); g.seq++;
+}
+function negReply(g, idx, kind, value, now) {
+  const n = g.neg; if (!n) return "Não há negociação.";
+  const s = SP[n.i], B = g.players[n.buyer], O = g.players[n.owner];
+  if (n.stage === "deal") {
+    if (idx !== n.buyer && idx !== n.owner) return "Você não participa desta negociação.";
+    if (kind === "cancel") { g.neg = null; g.msg = `${g.players[idx].name} desistiu do acordo por ${s.n}. O jogo continua.`; log(g, g.msg); g.seq++; return; }
+    if (kind === "counter") {
+      value = Math.round(+value);
+      if (!okVal(value)) return "O valor precisa ser em múltiplos de R$ 10 mil.";
+      if (value > B.money) return `${B.name} não tem esse dinheiro.`;
+      n.value = value; n.by = idx; log(g, `${g.players[idx].name} propôs ${fmt(value)} por ${s.n}.`); g.seq++; return;
+    }
+    if (kind === "accept") {
+      if (idx === n.by) return "Espere a outra pessoa responder.";
+      n.stage = "leilao"; n.leader = n.buyer; n.deadline = now + BID_MS;
+      g.msg = `Acordo fechado em ${fmt(n.value)}! Leilão aberto: quem quiser pode cobrir a oferta.`;
+      log(g, `${B.name} e ${O.name} fecharam ${s.n} por ${fmt(n.value)}. Começou o leilão.`); g.seq++; return;
+    }
+    return "Ação inválida.";
+  }
+  if (kind === "bid") {
+    const p = g.players[idx]; value = Math.round(+value);
+    if (idx === n.owner) return "O dono não pode dar lance.";
+    if (p.jail) return "Quem está preso não pode dar lance.";
+    if (!okVal(value) || value < n.value + STEP) return `O lance mínimo é ${fmt(n.value + STEP)}.`;
+    if (value > p.money) return "Você não tem esse dinheiro.";
+    n.value = value; n.leader = idx; n.deadline = now + BID_MS;
+    log(g, `${p.name} deu lance de ${fmt(value)} por ${s.n}.`); g.seq++; return;
+  }
+  return "Ação inválida.";
+}
+// chamado pelo servidor quando o tempo acaba
+function negTimeout(g) {
+  const n = g.neg; if (!n) return;
+  const s = SP[n.i];
+  if (n.stage === "deal") { g.msg = `O tempo da negociação por ${s.n} acabou sem acordo. O jogo continua.`; log(g, g.msg); }
+  else {
+    const W = g.players[n.leader], O = g.players[n.owner];
+    W.money -= n.value; O.money += n.value; g.own[n.i] = n.leader;
+    g.msg = `Leilão encerrado: ${W.name} comprou ${s.n} de ${O.name} por ${fmt(n.value)}.`; log(g, g.msg);
+  }
+  g.neg = null; g.seq++;
+}
+module.exports = { SP, START, newGame, act, build, sellHouse, negStart, negReply, negTimeout };
