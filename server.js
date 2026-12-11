@@ -3,7 +3,7 @@ const http = require("http");
 const path = require("path");
 const crypto = require("crypto");
 const { Server } = require("socket.io");
-const { newGame, act, SP, START, build, sellHouse, negStart, negReply, negTimeout } = require("./game");
+const { newGame, act, SP, START, build, sellHouse, freeBuy, negStart, negReply, negTimeout } = require("./game");
 
 const COLORS = ["#e53935", "#fb8c00", "#fdd835", "#9ccc3a", "#2e7d32", "#00acc1", "#1e88e5", "#283593", "#8e24aa", "#ec407a", "#6d4c41", "#90a4ae", "#fafafa", "#212121"];
 const app = express();
@@ -104,6 +104,7 @@ io.on("connection", (sock) => {
   const myIdx = (r) => r?.game ? r.game.players.findIndex((p) => p.pid === sock.data?.pid) : -1;
   const run = (cb, fn) => { const r = room(), i = myIdx(r); if (i < 0) return ok(cb, { err: "Você não está nesta partida." }); const err = fn(r.game, i); if (err) return ok(cb, { err }); send(r); ok(cb); };
   sock.on("construir", (d, cb) => run(cb, (g, i) => build(g, i, +d?.i)));
+  sock.on("compralivre", (d, cb) => run(cb, (g, i) => freeBuy(g, i, +d?.i)));
   sock.on("vender", (d, cb) => run(cb, (g, i) => sellHouse(g, i, +d?.i)));
   sock.on("negociar", (d, cb) => run(cb, (g, i) => negStart(g, i, +d?.i, d?.value, Date.now())));
   sock.on("resposta", (d, cb) => run(cb, (g, i) => negReply(g, i, String(d?.kind), d?.value, Date.now())));

@@ -15,10 +15,28 @@ const SP = [
   { t: "fer", n: "Feriado" }, P("Copacabana", "ver", 220), SR, P("Ipanema", "ver", 220), P("Leblon", "ver", 240), C("Cia. de Navegação"), P("Barra", "ama", 260), P("Botafogo", "ama", 260), C("Cia. de Saneamento"), P("Flamengo", "ama", 280),
   { t: "gojail", n: "Vá para a Prisão" }, P("Savassi", "vde", 300), P("Pampulha", "vde", 300), SR, P("Lourdes", "vde", 320), SR, P("Moinhos de Vento", "azu", 350), { t: "bonus", n: "Lucros e Dividendos", v: 200 }, P("Bela Vista", "azu", 350), P("Batel", "azu", 400),
 ];
-const CARDS = [
+const SHORT = ["Início", "Ipiranga", "Sorte Revés", "São João", "Imposto", "Ferroviária", "Consolação", "Sorte Revés", "Augusta", "Paulista",
+  "Prisão", "Higienóp.", "Energia", "Jardins", "Ônibus", "Moema", "Sorte Revés", "V. Mariana", "Brooklin", "Aérea",
+  "Feriado", "Copa", "Sorte Revés", "Ipanema", "Leblon", "Navegação", "Barra", "Botafogo", "Saneam.", "Flamengo",
+  "Vá p/ Prisão", "Savassi", "Pampulha", "Sorte Revés", "Lourdes", "Sorte Revés", "Moinhos", "Lucros", "Bela Vista", "Batel"];
+SP.forEach((s, i) => (s.a = SHORT[i]));
+const OLD_CARDS = [
   [1, "Ganhou um bolão com os amigos", 100], [1, "Restituição do imposto", 50], [1, "Herança de uma tia distante", 150], [1, "Vendeu o carro velho", 80], [1, "Prêmio de melhor vizinho", 40], [1, "Bônus no trabalho", 120],
   [0, "Multa de trânsito", 30], [0, "Conserto do carro", 50], [0, "Consulta no dentista", 80], [0, "Churrasco saiu caro", 40], [0, "Celular caiu na piscina", 60], [0, "Reforma do telhado", 100],
 ];
+// Cartas: k = sorte (s) ou revés (r); fx = efeito especial
+const CARDS = [
+  ...OLD_CARDS.map(([s, t, v]) => ({ k: s ? "s" : "r", t, v })),
+  { k: "s", t: "Habeas Corpus: guarde esta carta e use para sair da Prisão sem pagar", fx: "hc" },
+  { k: "s", t: "Habeas Corpus: guarde esta carta e use para sair da Prisão sem pagar", fx: "hc" },
+  { k: "s", t: "Compra Livre: guarde esta carta e use na sua vez para comprar qualquer propriedade que ainda esteja com o Banco", fx: "cl" },
+  { k: "s", t: "Compra Livre: guarde esta carta e use na sua vez para comprar qualquer propriedade que ainda esteja com o Banco", fx: "cl" },
+  { k: "s", t: "Avance até o Início", fx: "go" },
+  { k: "s", t: "Seu aniversário! Receba R$ 20 mil de cada jogador", v: 20, fx: "bday" },
+  { k: "r", t: "Vá direto para a Prisão, sem passar pelo Início", fx: "jail" },
+  { k: "r", t: "Esqueceu a carteira: volte 3 casas", fx: "back3" },
+];
+const CARD_NAMES = { hc: "Habeas Corpus", cl: "Compra Livre" };
 const START = 2558, GO = 200, BRIBE = 50, NEG_MS = 120e3, BID_MS = 10e3, STEP = 10;
 const groupOf = (g) => SP.map((s, i) => (s.g === g ? i : -1)).filter((i) => i >= 0);
 const fmt = (v) => (v < 0 ? "-" : "") + "R$ " + (Math.abs(v) * 1000).toLocaleString("pt-BR");
@@ -27,12 +45,23 @@ const d6 = () => 1 + Math.floor(Math.random() * 6);
 function newGame(lobby) {
   const order = [...lobby].sort(() => Math.random() - 0.5);
   const g = {
-    players: order.map((p) => ({ pid: p.pid, name: p.name, color: p.color, pos: 0, money: START, jail: false, out: false })),
-    own: {}, houses: {}, built: 0, neg: null, turn: 0, pot: 0, phase: "roll", dice: [1, 1], dbl: 0, again: false, log: [], msg: "", seq: 0,
+    players: order.map((p) => ({ pid: p.pid, name: p.name, color: p.color, pos: 0, money: START, jail: false, out: false, cards: [] })),
+    own: {}, houses: {}, deck: [], anns: [], annId: 0, built: 0, neg: null, turn: 0, pot: 0, phase: "roll", dice: [1, 1], dbl: 0, again: false, log: [], msg: "", seq: 0,
   };
   log(g, `Partida começou! Ordem: ${order.map((p) => p.name).join(", ")}.`);
   g.msg = `Vez de ${g.players[0].name}. Role os dados!`;
   return g;
+}
+// aviso que aparece na tela de todos por 5 segundos
+function ann(g, kind, title, text, color) { g.anns.push({ id: ++g.annId, kind, title, text, color: color || null }); g.anns = g.anns.slice(-4); }
+function draw(g) {
+  if (!g.deck.length) {
+    const held = g.players.flatMap((p) => p.cards);
+    const idx = CARDS.map((_, i) => i).filter((i) => { const fx = CARDS[i].fx; if (fx !== "hc" && fx !== "cl") return true; const k = held.indexOf(fx); if (k >= 0) { held.splice(k, 1); return false; } return true; });
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    g.deck = idx;
+  }
+  return CARDS[g.deck.pop()];
 }
 function log(g, t) { g.log.unshift(t); g.log = g.log.slice(0, 40); }
 const cur = (g) => g.players[g.turn];
@@ -54,20 +83,28 @@ function land(g, sum, dbl) {
   g.again = dbl;
   if (s.t === "p" || s.t === "c") {
     const o = g.own[p.pos];
-    if (o === undefined) { g.phase = "buy"; g.msg = `${p.name} parou em ${s.n}. Está à venda por ${fmt(s.p)}.`; return; }
-    if (o !== g.turn) { const r = rentOf(g, p.pos, sum), ow = g.players[o]; p.money -= r; ow.money += r; g.msg = `${p.name} pagou ${fmt(r)} de aluguel a ${ow.name}.`; log(g, g.msg); }
+    if (o === undefined) { g.phase = "buy"; g.msg = `${p.name} parou em ${s.n}. Está à venda por ${fmt(s.p)}.`; ann(g, "prop", s.n, `${p.name} parou aqui. À venda por ${fmt(s.p)}.`, s.g); return; }
+    if (o !== g.turn) { const r = rentOf(g, p.pos, sum), ow = g.players[o]; p.money -= r; ow.money += r; g.msg = `${p.name} pagou ${fmt(r)} de aluguel a ${ow.name}.`; log(g, g.msg); ann(g, "rent", s.n, g.msg, s.g); }
     else g.msg = `${p.name} está em casa, em ${s.n}.`;
   } else if (s.t === "sr") {
-    const c = CARDS[Math.floor(Math.random() * CARDS.length)];
-    if (c[0]) { p.money += c[2]; g.msg = `Sorte! ${c[1]}: ${p.name} recebe ${fmt(c[2])}.`; }
-    else { p.money -= c[2]; g.pot += c[2]; g.msg = `Revés! ${c[1]}: ${p.name} paga ${fmt(c[2])}, que vai para o Feriado.`; }
-    log(g, g.msg);
+    const c = draw(g), S = c.k === "s";
+    let txt;
+    if (c.fx === "hc" || c.fx === "cl") { p.cards.push(c.fx); txt = `${p.name} ganhou a carta ${CARD_NAMES[c.fx]}.`; }
+    else if (c.fx === "go") { p.pos = 0; p.money += GO; txt = `${p.name} avançou até o Início e recebeu ${fmt(GO)}.`; }
+    else if (c.fx === "bday") { let t = 0; g.players.forEach((q, k) => { if (k !== g.turn && !q.out) { q.money -= c.v; t += c.v; } }); p.money += t; txt = `${p.name} recebeu ${fmt(t)} dos outros jogadores.`; }
+    else if (c.fx === "jail") { sendJail(g, p); g.again = false; txt = `${p.name} foi para a Prisão.`; }
+    else if (c.fx === "back3") { p.pos = (p.pos + 37) % 40; txt = `${p.name} voltou para ${SP[p.pos].n}.`; }
+    else if (S) { p.money += c.v; txt = `${p.name} recebe ${fmt(c.v)}.`; }
+    else { p.money -= c.v; g.pot += c.v; txt = `${p.name} paga ${fmt(c.v)}, que vai para o Feriado.`; }
+    g.msg = `${S ? "Sorte" : "Revés"}! ${c.t}. ${txt}`; log(g, g.msg);
+    ann(g, S ? "sorte" : "reves", S ? "Sorte!" : "Revés!", `${c.t}. ${txt}`);
+    if (c.fx === "back3") return land(g, sum, dbl);
   } else if (s.t === "fer") {
     if (g.pot > 0) { p.money += g.pot; g.msg = `Feriado! ${p.name} recebeu o acumulado de ${fmt(g.pot)}.`; g.pot = 0; } else g.msg = "Feriado! O acumulado está vazio.";
-    log(g, g.msg);
-  } else if (s.t === "tax") { p.money -= s.v; g.msg = `${p.name} pagou ${fmt(s.v)} de Imposto de Renda.`; log(g, g.msg); }
-  else if (s.t === "bonus") { p.money += s.v; g.msg = `${p.name} recebeu ${fmt(s.v)} de Lucros e Dividendos.`; log(g, g.msg); }
-  else if (s.t === "gojail") { sendJail(g, p); g.again = false; g.msg = `${p.name} foi para a Prisão!`; log(g, g.msg); }
+    log(g, g.msg); ann(g, "fer", "Feriado!", g.msg.replace("Feriado! ", ""));
+  } else if (s.t === "tax") { p.money -= s.v; g.msg = `${p.name} pagou ${fmt(s.v)} de Imposto de Renda.`; log(g, g.msg); ann(g, "reves", "Imposto de Renda", g.msg); }
+  else if (s.t === "bonus") { p.money += s.v; g.msg = `${p.name} recebeu ${fmt(s.v)} de Lucros e Dividendos.`; log(g, g.msg); ann(g, "sorte", "Lucros e Dividendos", g.msg); }
+  else if (s.t === "gojail") { sendJail(g, p); g.again = false; g.msg = `${p.name} foi para a Prisão!`; log(g, g.msg); ann(g, "jail", "Prisão!", g.msg); }
   else g.msg = s.t === "jail" ? `${p.name} está só de visita na Prisão.` : `${p.name} está no Início.`;
   finish(g);
 }
@@ -91,17 +128,21 @@ function act(g, idx, a, guess) {
   if (a === "roll" && g.phase === "roll") {
     const d = [d6(), d6()], sum = d[0] + d[1], dbl = d[0] === d[1];
     g.dice = d;
-    if (dbl && ++g.dbl === 3) { log(g, `${p.name} tirou 3 duplas seguidas e foi preso!`); g.msg = `${p.name} tirou 3 duplas seguidas e foi para a Prisão!`; sendJail(g, p); g.again = false; finish(g); }
+    if (dbl && ++g.dbl === 3) { log(g, `${p.name} tirou 3 duplas seguidas e foi preso!`); g.msg = `${p.name} tirou 3 duplas seguidas e foi para a Prisão!`; sendJail(g, p); g.again = false; ann(g, "jail", "Prisão!", g.msg); finish(g); }
     else { log(g, `${p.name} tirou ${d[0]} + ${d[1]} = ${sum}${dbl ? " (dupla!)" : ""}.`); move(g, sum); land(g, sum, dbl); }
   } else if (a === "buy" && g.phase === "buy") {
     const s = SP[p.pos]; if (p.money < s.p) return "Dinheiro insuficiente.";
-    p.money -= s.p; g.own[p.pos] = g.turn; g.msg = `${p.name} comprou ${s.n}!`; log(g, g.msg); finish(g);
+    p.money -= s.p; g.own[p.pos] = g.turn; g.msg = `${p.name} comprou ${s.n}!`; log(g, g.msg); ann(g, "prop", "Vendido!", `${p.name} comprou ${s.n} por ${fmt(s.p)}.`, s.g); finish(g);
   } else if (a === "skip" && g.phase === "buy") { g.msg = `${p.name} não comprou ${SP[p.pos].n}.`; finish(g); }
   else if (a === "esc" && g.phase === "jail") {
     const n = Math.max(2, Math.min(12, Math.round(+guess) || 7));
     const d = [d6(), d6()], sum = d[0] + d[1]; g.dice = d;
-    if (sum === n) { p.money -= BRIBE; p.jail = false; log(g, `${p.name} cantou ${n}, saiu ${sum} e fugiu pagando ${fmt(BRIBE)} de propina.`); move(g, sum); land(g, sum, false); g.msg = `Fugiu! ` + g.msg; }
+    if (sum === n) { ann(g, "sorte", "Fugiu!", `${p.name} cantou ${n} e acertou. Pagou ${fmt(BRIBE)} de propina.`); p.money -= BRIBE; p.jail = false; log(g, `${p.name} cantou ${n}, saiu ${sum} e fugiu pagando ${fmt(BRIBE)} de propina.`); move(g, sum); land(g, sum, false); g.msg = `Fugiu! ` + g.msg; }
     else { g.msg = `${p.name} cantou ${n}, mas saiu ${sum}. Continua preso.`; log(g, g.msg); g.phase = "end"; }
+  } else if (a === "hc" && g.phase === "jail") {
+    const k = p.cards.indexOf("hc"); if (k < 0) return "Você não tem Habeas Corpus.";
+    p.cards.splice(k, 1); p.jail = false; g.phase = "roll";
+    g.msg = `${p.name} usou o Habeas Corpus e está livre. Role os dados!`; log(g, g.msg); ann(g, "sorte", "Habeas Corpus", `${p.name} saiu da Prisão.`);
   } else if (a === "next" && g.phase === "end") nextTurn(g);
   else return "Ação inválida agora.";
   g.seq++;
@@ -137,6 +178,20 @@ function sellHouse(g, idx, i) {
   const v = Math.round(s.h / 2);
   g.houses[i]--; if (!g.houses[i]) delete g.houses[i];
   p.money += v; log(g, `${p.name} vendeu uma construção de ${s.n} ao Banco por ${fmt(v)}.`);
+  g.seq++;
+}
+
+function freeBuy(g, idx, i) {
+  const s = SP[i], p = g.players[idx];
+  if (g.neg) return "Jogo pausado: há uma negociação em andamento.";
+  if (idx !== g.turn) return "Use a Compra Livre na sua vez.";
+  const k = p.cards.indexOf("cl"); if (k < 0) return "Você não tem a carta Compra Livre.";
+  if (!s || (s.t !== "p" && s.t !== "c")) return "Escolha uma rua ou companhia.";
+  if (g.own[i] !== undefined) return "Essa propriedade já tem dono.";
+  if (p.money < s.p) return "Dinheiro insuficiente.";
+  p.cards.splice(k, 1); p.money -= s.p; g.own[i] = idx;
+  if (g.phase === "buy" && SP[p.pos] === s) finish(g);
+  g.msg = `${p.name} usou a Compra Livre e comprou ${s.n}!`; log(g, g.msg); ann(g, "prop", "Compra Livre", `${p.name} comprou ${s.n} por ${fmt(s.p)}.`, s.g);
   g.seq++;
 }
 
@@ -195,8 +250,8 @@ function negTimeout(g) {
   else {
     const W = g.players[n.leader], O = g.players[n.owner];
     W.money -= n.value; O.money += n.value; g.own[n.i] = n.leader;
-    g.msg = `Leilão encerrado: ${W.name} comprou ${s.n} de ${O.name} por ${fmt(n.value)}.`; log(g, g.msg);
+    g.msg = `Leilão encerrado: ${W.name} comprou ${s.n} de ${O.name} por ${fmt(n.value)}.`; log(g, g.msg); ann(g, "prop", "Leilão encerrado", g.msg.replace("Leilão encerrado: ", ""), s.g);
   }
   g.neg = null; g.seq++;
 }
-module.exports = { SP, START, newGame, act, build, sellHouse, negStart, negReply, negTimeout };
+module.exports = { SP, START, newGame, act, build, sellHouse, freeBuy, negStart, negReply, negTimeout };

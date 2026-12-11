@@ -14,6 +14,8 @@ Cada jogador começa com **R$ 2.558.000**.
 - Na Prisão, o jogador "canta" a soma dos dados; se acertar, paga R$ 50 mil de propina e sai andando.
 
 - Casas: escolha a rua; precisa ter o grupo todo; até 2 construções por rodada (3 em grupos de 3 ruas); 4 casas e depois hotel.
+- Cartas especiais no Sorte ou Revés: Habeas Corpus (sai da Prisão sem pagar) e Compra Livre (compra qualquer propriedade do Banco na sua vez), além de aniversário, avance até o Início, volte 3 casas e vá para a Prisão.
+- Avisos animados de 5 segundos aparecem para todos quando alguém cai numa propriedade, tira Sorte ou Revés, vai preso etc.
 - Negociação: clique numa propriedade com dono, faça uma oferta; o jogo pausa por até 120 s. Fechado o acordo, abre um leilão de 10 s (reinicia a cada lance, mínimo de R$ 10 mil a mais).
 
 Ainda faltam: venda de casas com remanejamento, empréstimos entre jogadores e falência.
