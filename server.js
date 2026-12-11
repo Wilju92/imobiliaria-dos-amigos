@@ -3,7 +3,7 @@ const http = require("http");
 const path = require("path");
 const crypto = require("crypto");
 const { Server } = require("socket.io");
-const { newGame, act, SP, START, build, sellHouse, freeBuy, negStart, negReply, negTimeout } = require("./game");
+const { auctionStart, loanOffer, loanReply, loanPay, desist, desistReply, newGame, act, SP, START, build, sellHouse, freeBuy, negStart, negReply, negTimeout } = require("./game");
 
 const COLORS = ["#e53935", "#fb8c00", "#fdd835", "#9ccc3a", "#2e7d32", "#00acc1", "#1e88e5", "#283593", "#8e24aa", "#ec407a", "#6d4c41", "#90a4ae", "#fafafa", "#212121"];
 const app = express();
@@ -17,7 +17,7 @@ const rooms = new Map();
 const newCode = () => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ"; let c; do c = Array.from({ length: 4 }, () => A[crypto.randomInt(A.length)]).join(""); while (rooms.has(c)); return c; };
 const pub = (r) => {
   const g = r.game && { ...r.game, neg: r.game.neg && { ...r.game.neg, left: Math.max(0, r.game.neg.deadline - Date.now()) } };
-  return { code: r.code, host: r.host, lobby: r.lobby.map(({ pid, name, color, online }) => ({ pid, name, color, online })), game: g };
+  return { code: r.code, host: r.host, chat: r.chat, lobby: r.lobby.map(({ pid, name, color, online }) => ({ pid, name, color, online })), game: g };
 };
 const send = (r) => {
   r.touched = Date.now();
@@ -55,7 +55,7 @@ io.on("connection", (sock) => {
   sock.on("ver", (d, cb) => { const r = rooms.get(String(d?.code || "").toUpperCase()); ok(cb, r ? { ok: true, room: pub(r) } : { err: "Sala não encontrada." }); });
   sock.on("criar", (d, cb) => {
     if (room()) return ok(cb, { err: "Você já está numa sala." });
-    const r = { code: newCode(), host: null, lobby: [], game: null, touched: Date.now() };
+    const r = { code: newCode(), host: null, lobby: [], game: null, chat: [], touched: Date.now() };
     rooms.set(r.code, r);
     const res = join(sock, r, String(d?.token || ""), d?.name, d?.color);
     if (res.err) rooms.delete(r.code);
@@ -105,6 +105,23 @@ io.on("connection", (sock) => {
   const run = (cb, fn) => { const r = room(), i = myIdx(r); if (i < 0) return ok(cb, { err: "Você não está nesta partida." }); const err = fn(r.game, i); if (err) return ok(cb, { err }); send(r); ok(cb); };
   sock.on("construir", (d, cb) => run(cb, (g, i) => build(g, i, +d?.i)));
   sock.on("compralivre", (d, cb) => run(cb, (g, i) => freeBuy(g, i, +d?.i)));
+  sock.on("leiloar", (d, cb) => run(cb, (g, i) => auctionStart(g, i, +d?.i, d?.value, Date.now())));
+  sock.on("emprestimo", (d, cb) => run(cb, (g, i) => {
+    const k = String(d?.kind);
+    if (k === "offer") return loanOffer(g, i, d?.to, d?.amount, d?.repay, d?.note);
+    if (k === "pay") return loanPay(g, i, d?.id, d?.value);
+    return loanReply(g, i, d?.id, k);
+  }));
+  sock.on("desistir", (d, cb) => run(cb, (g, i) => desist(g, i, String(d?.mode), d?.to)));
+  sock.on("desistencia", (d, cb) => run(cb, (g, i) => desistReply(g, i, String(d?.kind))));
+  sock.on("chat", (d, cb) => {
+    const r = room(); if (!r) return ok(cb, { err: "Fora da sala." });
+    const me = r.lobby.find((p) => p.pid === sock.data.pid); if (!me) return ok(cb, { err: "Fora da sala." });
+    const text = String(d?.text || "").replace(/\s+/g, " ").trim().slice(0, 200); if (!text) return ok(cb);
+    const now = Date.now(); if (now - (me.lastChat || 0) < 700) return ok(cb, { err: "Calma, espere um pouquinho." });
+    me.lastChat = now; r.chat.push({ id: (r.chatId = (r.chatId || 0) + 1), pid: me.pid, name: me.name, color: me.color, text }); r.chat = r.chat.slice(-80);
+    send(r); ok(cb);
+  });
   sock.on("vender", (d, cb) => run(cb, (g, i) => sellHouse(g, i, +d?.i)));
   sock.on("negociar", (d, cb) => run(cb, (g, i) => negStart(g, i, +d?.i, d?.value, Date.now())));
   sock.on("resposta", (d, cb) => run(cb, (g, i) => negReply(g, i, String(d?.kind), d?.value, Date.now())));

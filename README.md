@@ -18,7 +18,12 @@ Cada jogador começa com **R$ 2.558.000**.
 - Avisos animados de 5 segundos aparecem para todos quando alguém cai numa propriedade, tira Sorte ou Revés, vai preso etc.
 - Negociação: clique numa propriedade com dono, faça uma oferta; o jogo pausa por até 120 s. Fechado o acordo, abre um leilão de 10 s (reinicia a cada lance, mínimo de R$ 10 mil a mais).
 
-Ainda faltam: venda de casas com remanejamento, empréstimos entre jogadores e falência.
+- Venda de casas ao Banco pela metade do preço; reconstruir só na rodada seguinte.
+- Dono pode leiloar a própria propriedade (toda venda vai a leilão).
+- Empréstimos só entre jogadores, sem limite; se o credor desistir, o devedor passa a pagar ao Banco.
+- Desistência: vender tudo a um adversário pelo valor do tabuleiro ou ao Banco pela hipoteca (metade).
+- Quem está com saldo negativo não passa a vez até acertar as contas ou desistir.
+- Chat entre os jogadores e caixa de eventos ao lado do tabuleiro.
 
 ## Rodar no computador
 ```

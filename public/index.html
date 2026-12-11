@@ -16,6 +16,7 @@
 :root{color-scheme:light dark;--felt:light-dark(#0e4744,#082a28);--felt2:light-dark(#135955,#0c3633);--paper:light-dark(#f6f3ea,#1d2624);--paper2:light-dark(#ece7d8,#26302e);--ink:light-dark(#1b2321,#eef0ea);--mute:light-dark(#5b6662,#a6b0ab);--sun:#ffc83d;--line:light-dark(#cfc7b2,#3b4744)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:radial-gradient(circle at 30% 20%,var(--felt2),var(--felt) 70%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
 h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
 button,input,select{font:inherit}
@@ -181,6 +182,41 @@ dialog::backdrop{background:#0008}
 .mycards{display:flex;gap:6px;flex-wrap:wrap}
 .cardtag{font-size:12px;font-weight:800;border-radius:8px;padding:4px 8px;background:#1f4fa8;color:#fff}
 .cardtag.cl{background:#2f9a4a}
+
+/* layout do jogo: tabuleiro + coluna de eventos e chat */
+#game.wrap{max-width:1320px}
+.glay{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:980px){.glay{grid-template-columns:minmax(0,1fr)}}
+.gside{display:grid;gap:12px}
+@media(min-width:981px){.gside{position:sticky;top:10px;max-height:calc(100svh - 20px);grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)}}
+.panel{background:var(--paper);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;min-height:0}
+.panel h3{font-size:19px;margin-bottom:6px}
+.ev ol{list-style:none;margin:0;padding:0;overflow:auto;min-height:120px;max-height:300px;font-size:14.5px;line-height:1.35}
+@media(min-width:981px){.ev ol{max-height:none;flex:1}}
+.ev li{padding:6px 0 6px 12px;border-bottom:1px solid var(--line);position:relative;color:var(--mute)}
+.ev li:first-child{color:var(--ink);font-weight:700}
+.ev li::before{content:"";position:absolute;left:0;top:13px;width:6px;height:6px;border-radius:50%;background:var(--sun)}
+#chatlog{overflow:auto;min-height:140px;max-height:280px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;padding:4px 0}
+@media(min-width:981px){#chatlog{max-height:none;flex:1}}
+.cm{background:var(--paper2);border-radius:10px;padding:5px 9px;max-width:90%;align-self:flex-start;overflow-wrap:anywhere}
+.cm.me{align-self:flex-end;background:#fff3c4;color:#2a1f00}
+.cm b{display:block;font-size:12.5px;color:var(--c)}
+.crow{display:flex;gap:6px;margin-top:8px}.crow input{flex:1;min-height:44px;font-size:16px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--paper2);color:var(--ink)}
+#pend{border:3px solid var(--sun)}
+#pend p{margin:6px 0}
+.pbtns{display:flex;gap:6px;flex-wrap:wrap}
+.pbtns .btn{min-height:40px;padding:4px 12px}
+.center{gap:clamp(8px,2cqi,16px)}
+.msg{font-size:clamp(13px,2.4cqi,19px);font-weight:700;line-height:1.3;text-wrap:balance}
+.turn{font-size:clamp(14px,2.6cqi,20px)}
+.debts{display:grid;gap:4px;font-size:14px;width:100%}
+.debts .d{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mybar .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.mybar .acts2 .btn{min-height:40px;padding:4px 12px;font-size:14px}
+.f2{display:grid;gap:10px}.f2 label{font-weight:800;font-size:14px;display:grid;gap:4px}
+.f2 select,.f2 input{min-height:44px;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--paper2);color:var(--ink)}
+.opt{border:2px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.pchip.out{opacity:.45}
 </style>
 </head>
 <body>
@@ -231,11 +267,22 @@ dialog::backdrop{background:#0008}
 
 <section id="game" class="wrap" style="display:none">
   <div class="pbar" id="pbar"></div>
-  <div class="bwrap" id="bwrap"><div class="board" id="board"></div><div id="toks"></div><div id="negbox" hidden></div></div>
-  <div class="mybar" id="mybar"></div>
+  <div class="glay">
+    <div class="gmain">
+      <div class="bwrap" id="bwrap"><div class="board" id="board"></div><div id="toks"></div><div id="negbox" hidden></div></div>
+      <div class="mybar" id="mybar"></div>
+    </div>
+    <aside class="gside">
+      <div class="panel" id="pend" hidden></div>
+      <div class="panel ev"><h3>Eventos</h3><ol id="events"></ol></div>
+      <div class="panel chat"><h3>Chat da mesa</h3><div id="chatlog" aria-live="polite"></div>
+        <form id="chatform" class="crow"><input type="text" id="chatin" maxlength="200" autocomplete="off" placeholder="Escreva uma mensagem" aria-label="Mensagem"><button class="btn" type="submit">Enviar</button></form></div>
+    </aside>
+  </div>
 </section>
 
 <div id="ann" hidden></div>
+<dialog id="dlg2"><div class="dh" style="--g:#0e4744"><h3 id="d2t"></h3></div><div class="db"><div id="d2b"></div><p class="err" id="d2err" role="status"></p><p style="text-align:right;margin:12px 0 0"><button class="btn alt" id="d2close">Fechar</button></p></div></dialog>
 <dialog id="dlg"><div class="dh" id="dh"><h3 id="dt"></h3></div><div class="db"><table id="dtab"></table><div id="dacts"></div><p class="err" id="derr" role="status"></p><p style="text-align:right;margin:12px 0 0"><button class="btn alt" id="dclose">Fechar</button></p></div></dialog>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -308,7 +355,7 @@ function buildBoard(){
     const inner=s.t==="p"?`<span class="bd"></span>${nm}<span class="pr">${fmt(s.p)}</span>`
       :`<span class="ic" aria-hidden="true">${ICON[s.t]}</span>${nm}${s.p?`<span class="pr">${fmt(s.p)}</span>`:""}${s.v?`<span class="pr">${fmt(s.v)}</span>`:""}`;
     return`<button class="sp ${sd}" data-i="${i}" style="grid-row:${r+1};grid-column:${c+1}${g}">${inner}<span class="own" hidden></span></button>`}).join("")+
-  `<div class="center"><h2 style="font-size:clamp(16px,3.6cqi,30px)">Imobiliária dos Amigos</h2><div class="turn" id="turn"></div><div class="dice"><div class="die" id="d1"></div><div class="die" id="d2"></div></div><div class="msg" id="msg" role="status"></div><div class="acts" id="acts"></div><div class="pot" id="pot"></div><div class="mini" id="mini"></div></div>`;
+  `<div class="center"><h2 style="font-size:clamp(16px,3.6cqi,30px)">Imobiliária dos Amigos</h2><div class="turn" id="turn"></div><div class="dice"><div class="die" id="d1"></div><div class="die" id="d2"></div></div><div class="msg" id="msg" role="status"></div><div class="acts" id="acts"></div><div class="pot" id="pot"></div></div>`;
 }
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 function drawDie(el,n){el.innerHTML=Array.from({length:9},(_,k)=>`<i class="${PIPS[n].includes(k)?"on":""}"></i>`).join("")}
@@ -341,15 +388,16 @@ function renderGame(){
   const g=R.game,p=g.players[g.turn],mine=p.pid===me,mi=myIdx();
   // jogadores no alto
   $("pbar").innerHTML=g.players.map((q,k)=>{const on=R.lobby.find(x=>x.pid===q.pid)?.online;
-    return`<div class="pchip ${k===g.turn?"now":""}">${pin(q.color)}<div><div class="nn">${esc(q.name)}${q.pid===me?" (você)":""}</div><div class="mm ${q.money<0?"neg":""}"><span class="dot ${on?"":"off"}" style="display:inline-block;width:7px;height:7px"></span> ${fmt(q.money)}${q.jail?' · <span class="tag">Preso</span>':""}</div></div></div>`}).join("")+
+    return`<div class="pchip ${k===g.turn?"now":""} ${q.out?"out":""}">${pin(q.color)}<div><div class="nn">${esc(q.name)}${q.pid===me?" (você)":""}</div><div class="mm ${q.money<0?"neg":""}"><span class="dot ${on?"":"off"}" style="display:inline-block;width:7px;height:7px"></span> ${fmt(q.money)}${q.jail?' · <span class="tag">Preso</span>':""}${q.out?' · saiu':""}</div></div></div>`}).join("")+
     `<div class="tools"><span class="pot">Sala ${esc(R.code)}</span>${R.host===me?`<button class="btn alt" id="newBtn">${armed?"Confirmar?":"Nova partida"}</button>`:""}</div>`;
   // centro
   $("turn").innerHTML=`${pin(p.color)}<span>${mine?"Sua vez!":"Vez de "+esc(p.name)}</span>`;
   if(g.seq!==lastSeq){if(g.dice.join()!==lastDice){for(const[id,n]of[["d1",g.dice[0]],["d2",g.dice[1]]]){const el=$(id);drawDie(el,n);if(lastSeq>=0){el.classList.remove("roll");void el.offsetWidth;el.classList.add("roll")}}lastDice=g.dice.join()}lastSeq=g.seq}
   $("msg").textContent=g.msg;$("pot").textContent=`Acumulado do Feriado: ${fmt(g.pot)}`;
-  $("mini").innerHTML=g.log.slice(0,3).map(t=>`<p>${esc(t)}</p>`).join("");
+  $("events").innerHTML=g.log.map(t=>`<li>${esc(t)}</li>`).join("");
   const a=$("acts"),online=R.lobby.find(x=>x.pid===p.pid)?.online;
-  if(g.neg)a.innerHTML=`<span class="wait">Jogo pausado</span>`;
+  if(g.over!=null)a.innerHTML=`<span class="wait">🏆 ${esc(g.players[g.over].name)} venceu!</span>`;
+  else if(g.neg)a.innerHTML=`<span class="wait">Jogo pausado</span>`;
   else if(!mine)a.innerHTML=`<span class="wait">Aguardando ${esc(p.name)}…</span>${online?"":` <button class="btn alt" data-a="force">Passar a vez (desconectado)</button>`}`;
   else if(g.phase==="roll")a.innerHTML=`<button class="btn" data-a="roll">Rolar dados</button>`;
   else if(g.phase==="buy"){const s=SP[p.pos];a.innerHTML=`<button class="btn" data-a="buy" ${p.money<s.p?"disabled":""}>Comprar por ${fmt(s.p)}</button><button class="btn alt" data-a="skip">Não comprar</button>`}
@@ -363,10 +411,65 @@ function renderGame(){
   if(mi>=0){const q=g.players[mi],props=Object.keys(g.own).filter(i=>g.own[i]===mi).map(Number).sort((x,y)=>x-y);
     $("mybar").innerHTML=`<div class="who">${pin(q.color)}<div><div class="note">Seu dinheiro</div><div class="money ${q.money<0?"neg":""}">${fmt(q.money)}</div></div></div>
     ${q.cards?.length?`<div class="mycards">${q.cards.map(c=>`<span class="cardtag ${c}">${c==="hc"?"Habeas Corpus":"Compra Livre"}</span>`).join("")}</div>`:""}
-    <div class="chips">${props.length?props.map(i=>{const h=g.houses[i]||0;return`<button class="chip" data-sp="${i}" style="--g:${SP[i].g?G[SP[i].g]:"#555"}">${SP[i].n}${h?` · ${h===5?"hotel":h+(h>1?" casas":" casa")}`:""}</button>`}).join(""):'<span class="note">Você ainda não comprou nenhuma propriedade.</span>'}</div>`}
+    <div class="chips">${props.length?props.map(i=>{const h=g.houses[i]||0;return`<button class="chip" data-sp="${i}" style="--g:${SP[i].g?G[SP[i].g]:"#555"}">${SP[i].n}${h?` · ${h===5?"hotel":h+(h>1?" casas":" casa")}`:""}</button>`}).join(""):'<span class="note">Você ainda não comprou nenhuma propriedade.</span>'}</div>
+    ${q.out||g.over!=null?"":`<div class="acts2"><button class="btn alt" data-m="loan">Oferecer empréstimo</button><button class="btn alt" data-m="desist">Desistir</button></div>`}
+    ${debtsHtml(g,mi)}`}
+  renderPend(g,mi);renderChat();
   queueAnns();renderNeg();animate();
   if(openSp!==null&&$("dlg").open)fillSpace(openSp);
 }
+/* ---------- Empréstimos, desistência, pendências, chat ---------- */
+const nameOf=(g,k)=>k==="bank"?"Banco":esc(g.players[k].name);
+function debtsHtml(g,mi){
+  const mine=g.loans.filter(l=>l.borrower===mi),theirs=g.loans.filter(l=>l.lender===mi);
+  if(!mine.length&&!theirs.length)return"";
+  return`<div class="debts">${mine.map(l=>`<div class="d">Você deve <b>${fmt(l.due)}</b> a ${nameOf(g,l.lender)}${l.note?` (${esc(l.note)})`:""}<button class="btn alt" style="min-height:36px;padding:2px 10px" data-m="pay" data-id="${l.id}" data-due="${l.due}">Pagar</button></div>`).join("")}
+  ${theirs.map(l=>`<div class="d">${nameOf(g,l.borrower)} te deve <b>${fmt(l.due)}</b>${l.note?` (${esc(l.note)})`:""}</div>`).join("")}</div>`;
+}
+function renderPend(g,mi){
+  const items=[];
+  for(const o of g.offers){
+    if(o.borrower===mi)items.push(`<p><b>${nameOf(g,o.lender)}</b> oferece um empréstimo de <b>${fmt(o.amount)}</b> para você devolver <b>${fmt(o.repay)}</b>${o.note?`. Condições: ${esc(o.note)}`:""}.</p><div class="pbtns"><button class="btn" data-p="loan-accept" data-id="${o.id}">Aceitar</button><button class="btn alt" data-p="loan-cancel" data-id="${o.id}">Recusar</button></div>`);
+    else if(o.lender===mi)items.push(`<p>Sua oferta de ${fmt(o.amount)} para ${nameOf(g,o.borrower)} está esperando resposta.</p><div class="pbtns"><button class="btn alt" data-p="loan-cancel" data-id="${o.id}">Cancelar</button></div>`);
+  }
+  const d=g.desist;
+  if(d&&d.to===mi)items.push(`<p><b>${nameOf(g,d.from)}</b> quer desistir e vender tudo para você por <b>${fmt(d.value)}</b> (valor do tabuleiro).</p><div class="pbtns"><button class="btn" data-p="des-accept">Comprar tudo</button><button class="btn alt" data-p="des-cancel">Recusar</button></div>`);
+  else if(d&&d.from===mi)items.push(`<p>Sua proposta de desistência para ${nameOf(g,d.to)} está esperando resposta.</p><div class="pbtns"><button class="btn alt" data-p="des-cancel">Cancelar</button></div>`);
+  const box=$("pend");box.hidden=!items.length;box.innerHTML=items.length?`<h3>Para você responder</h3>${items.join("")}<p class="err" id="perr"></p>`:"";
+}
+$("pend").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;const[t,k]=b.dataset.p.split("-");
+  const done=r=>{if(r.err&&$("perr"))$("perr").textContent=r.err};
+  if(t==="loan")sock.emit("emprestimo",{kind:k,id:+b.dataset.id},done);else sock.emit("desistencia",{kind:k},done)});
+const holdings=(g,mi)=>Object.keys(g.own).map(Number).filter(i=>g.own[i]===mi);
+function openD2(title,html){$("d2t").textContent=title;$("d2b").innerHTML=html;$("d2err").textContent="";if(!$("dlg2").open)$("dlg2").showModal()}
+$("d2close").addEventListener("click",()=>$("dlg2").close());
+$("mybar").addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;const g=R.game,mi=myIdx(),m=b.dataset.m;
+  const others=g.players.map((q,k)=>[q,k]).filter(([q,k])=>k!==mi&&!q.out);
+  if(m==="loan")openD2("Oferecer empréstimo",`<form class="f2" id="loanf"><label>Para quem<select id="lto">${others.map(([q,k])=>`<option value="${k}">${esc(q.name)}</option>`).join("")}</select></label>
+    <label>Valor emprestado (em mil)<input type="number" id="lamt" min="10" step="10" value="100"></label>
+    <label>Valor a devolver (em mil)<input type="number" id="lrep" min="0" step="10" value="110"></label>
+    <label>Condições combinadas<input type="text" id="lnote" maxlength="120" placeholder="Ex.: devolver em 3 rodadas"></label>
+    <button class="btn" type="submit">Enviar oferta</button><p class="note" style="margin:0">O Banco não empresta. Entre jogadores não há limite. Se você desistir, quem te deve passa a pagar ao Banco.</p></form>`);
+  else if(m==="desist"){const hs=holdings(g,mi),bv=hs.reduce((t,i)=>t+SP[i].p+(g.houses[i]||0)*(SP[i].h||0),0),mv=hs.reduce((t,i)=>t+Math.round(SP[i].p/2)+Math.round((g.houses[i]||0)*(SP[i].h||0)/2),0);
+    openD2("Desistir da partida",`<div class="f2"><div class="opt"><b>Vender tudo a um adversário</b><span>Pelo valor mínimo do tabuleiro: ${fmt(bv)}. Ele precisa aceitar.</span><select id="dto">${others.map(([q,k])=>`<option value="${k}">${esc(q.name)}</option>`).join("")}</select><button class="btn" data-x="jogador">Propor venda</button></div>
+    <div class="opt"><b>Vender tudo ao Banco</b><span>Pelos valores de hipoteca: ${fmt(mv)}. Você sai na hora.</span><button class="btn alt" data-x="banco" id="dbank">Vender ao Banco e sair</button></div></div>`)}
+  else if(m==="pay")openD2("Pagar empréstimo",`<form class="f2" id="payf" data-id="${b.dataset.id}"><label>Quanto pagar (em mil)<input type="number" id="pval" min="1" max="${b.dataset.due}" value="${b.dataset.due}"></label><button class="btn" type="submit">Pagar</button></form>`);
+  else showSpace(+b.dataset.sp);
+});
+let bankArm=false;
+$("d2b").addEventListener("submit",e=>{e.preventDefault();const f=e.target,done=r=>{if(r.err)$("d2err").textContent=r.err;else $("dlg2").close()};
+  if(f.id==="loanf")sock.emit("emprestimo",{kind:"offer",to:+$("lto").value,amount:+$("lamt").value,repay:+$("lrep").value,note:$("lnote").value},done);
+  if(f.id==="payf")sock.emit("emprestimo",{kind:"pay",id:+f.dataset.id,value:+$("pval").value},done)});
+$("d2b").addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(!b)return;const done=r=>{if(r.err)$("d2err").textContent=r.err;else $("dlg2").close()};
+  if(b.dataset.x==="banco"){if(!bankArm){bankArm=true;b.textContent="Confirmar: sair da partida?";setTimeout(()=>{bankArm=false},4000);return}bankArm=false;sock.emit("desistir",{mode:"banco"},done)}
+  else sock.emit("desistir",{mode:"jogador",to:+$("dto").value},done)});
+let chatSeen=0;
+function renderChat(){const c=R.chat||[],last=c.length?c[c.length-1].id:0;if(last===chatSeen&&$("chatlog").children.length)return;chatSeen=last;
+  const el=$("chatlog"),atEnd=el.scrollHeight-el.scrollTop-el.clientHeight<40;
+  el.innerHTML=c.length?c.map(m=>`<div class="cm ${m.pid===me?"me":""}" style="--c:${esc(m.color==="#fafafa"?"#777":m.color)}"><b>${esc(m.name)}</b>${esc(m.text)}</div>`).join(""):'<span class="note">Ninguém falou nada ainda.</span>';
+  if(atEnd||true)el.scrollTop=el.scrollHeight}
+$("chatform").addEventListener("submit",e=>{e.preventDefault();const t=$("chatin").value.trim();if(!t)return;sock.emit("chat",{text:t},r=>{if(r.err)$("chatin").placeholder=r.err;else $("chatin").value=""})});
+
 /* ---------- Aviso animado (5 s) ---------- */
 let annSeen=null,annQ=[],annBusy=false,annT=null;
 const AK={prop:["🏠","#0e4744"],rent:["💸","#c62828"],sorte:["🍀","#2f9a4a"],reves:["⚡","#c62828"],fer:["☀️","#f08a24"],jail:["🚓","#37474f"]};
@@ -374,6 +477,7 @@ function queueAnns(){
   const list=R.game.anns||[];
   if(annSeen===null){annSeen=list.length?list[list.length-1].id:0;return}
   for(const a of list)if(a.id>annSeen){annQ.push(a);annSeen=a.id}
+  if(annQ.length>2)annQ=annQ.slice(-2);
   if(!annBusy)setTimeout(nextAnn,moving()?moveLeft():0);
 }
 function moving(){return R.game.players.some(p=>shown[p.pid]!==undefined&&shown[p.pid]!==p.pos)}
@@ -409,13 +513,14 @@ function renderNeg(){
       <p><button class="btn alt" data-n="cancel">Desistir do acordo</button></p>`;
     }else h+=`<p class="note">Se eles fecharem, abre um leilão e você pode cobrir a oferta.</p>`;
   }else{
-    const L=g.players[n.leader];
+    const L=n.leader==null?null:g.players[n.leader],step=L?10:0;
     h=`<h3><span>Leilão: ${esc(s.n)}</span><span class="clock" id="nclock"></span></h3>
-    <p>Maior lance, de <b>${esc(L.name)}</b>:<br><span class="big">${fmt(n.value)}</span></p>`;
+    <p>${L?`Maior lance, de <b>${esc(L.name)}</b>`:`Dono: <b>${esc(O.name)}</b>. Lance inicial`}:<br><span class="big">${fmt(n.value)}</span></p>`;
     if(mi===n.owner)h+=`<p class="note">Você é o dono: o valor do maior lance vai para você.</p>`;
+    else if(meP?.out)h+=`<p class="note">Você saiu da partida.</p>`;
     else if(meP?.jail)h+=`<p class="note">Quem está preso não pode dar lance.</p>`;
-    else if(mi>=0){h+=`<div class="acts" style="justify-content:flex-start">${[10,50,100].map(x=>`<button class="btn" data-n="bid" data-v="${n.value+x}" ${n.value+x>meP.money?"disabled":""}>+${x} mil</button>`).join("")}</div>
-      <div class="num" style="margin-top:8px"><input type="number" id="nval" min="${n.value+10}" step="10" value="${n.value+10}" aria-label="Lance em mil reais"><span>mil</span><button class="btn alt" data-n="bid">Dar lance</button></div>
+    else if(mi>=0){h+=`<div class="acts" style="justify-content:flex-start">${(L?[10,50,100]:[0,10,50]).map(x=>`<button class="btn" data-n="bid" data-v="${n.value+x}" ${n.value+x>meP.money?"disabled":""}>${x?"+"+x+" mil":"Cobrir "+fmt(n.value)}</button>`).join("")}</div>
+      <div class="num" style="margin-top:8px"><input type="number" id="nval" min="${n.value+step}" step="10" value="${n.value+step}" aria-label="Lance em mil reais"><span>mil</span><button class="btn alt" data-n="bid">Dar lance</button></div>
       <p class="note">Cada lance reinicia o relógio de 10 segundos. Lance mínimo: mais R$ 10 mil. Lance dado não pode ser desfeito.</p>`}
   }
   h+=`<p class="err" id="nerr"></p>`;
@@ -455,9 +560,13 @@ function fillSpace(i){
     if(o===mi&&s.t==="p"){
       const lim=groupOf(s.g).length===3?3:2;
       acts+=`<button class="btn" data-d="construir" ${h>=5?"disabled":""}>${h===4?"Construir hotel":"Construir casa"} (${fmt(s.h)})</button>`;
+      if(g.round<(g.players[mi].lock||0))acts+=`<p class="note" style="margin:0">Você vendeu casas: só constrói de novo na próxima rodada.</p>`;
       if(h)acts+=`<button class="btn alt" data-d="vender">Vender ${h===5?"hotel":"uma casa"} ao Banco (${fmt(Math.round(s.h/2))})</button>`;
       acts+=`<p class="note" style="margin:0">Você pode fazer até ${lim} construções por rodada neste grupo, na sua vez. Já fez ${g.turn===mi?g.built:0} nesta rodada.</p>`;
-    }else if(o!==mi&&!g.neg){
+    }
+    if(o===mi&&!g.neg&&!groupOf(s.g||"x").some(k=>g.houses[k]))acts+=`<div class="num"><input type="number" id="dval" min="10" step="10" value="${Math.round(s.p/2/10)*10||10}" aria-label="Lance inicial em mil reais"><span>mil</span><button class="btn alt" data-d="leiloar">Leiloar para todos</button></div>
+      <p class="note" style="margin:0">Toda venda vai a leilão. O jogo pausa e cada lance reinicia o relógio de 10 segundos.</p>`;
+    if(o!==mi&&!g.neg){
       acts+=`<div class="num"><input type="number" id="dval" min="10" step="10" value="${s.p}" aria-label="Oferta em mil reais"><span>mil</span><button class="btn" data-d="negociar">Negociar com ${esc(g.players[o].name)}</button></div>
       <p class="note" style="margin:0">O jogo pausa por até 2 minutos para vocês chegarem a um acordo. Depois abre um leilão para os outros.</p>`;
     }
@@ -467,7 +576,7 @@ function fillSpace(i){
   $("dacts").innerHTML=acts;
 }
 $("dacts").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b)return;const ev=b.dataset.d;
-  sock.emit(ev,{i:openSp,value:+($("dval")?.value||0)},r=>{if(r.err)$("derr").textContent=r.err;else{$("derr").textContent="";if(ev==="negociar"||ev==="compralivre")$("dlg").close()}})});
+  sock.emit(ev,{i:openSp,value:+($("dval")?.value||0)},r=>{if(r.err)$("derr").textContent=r.err;else{$("derr").textContent="";if(ev==="negociar"||ev==="compralivre"||ev==="leiloar")$("dlg").close()}})});
 $("dclose").addEventListener("click",()=>$("dlg").close());
 $("dlg").addEventListener("close",()=>{openSp=null});
 let armed=false,lastDice="";

@@ -45,8 +45,8 @@ const d6 = () => 1 + Math.floor(Math.random() * 6);
 function newGame(lobby) {
   const order = [...lobby].sort(() => Math.random() - 0.5);
   const g = {
-    players: order.map((p) => ({ pid: p.pid, name: p.name, color: p.color, pos: 0, money: START, jail: false, out: false, cards: [] })),
-    own: {}, houses: {}, deck: [], anns: [], annId: 0, built: 0, neg: null, turn: 0, pot: 0, phase: "roll", dice: [1, 1], dbl: 0, again: false, log: [], msg: "", seq: 0,
+    players: order.map((p) => ({ pid: p.pid, name: p.name, color: p.color, pos: 0, money: START, jail: false, out: false, cards: [], lock: 0 })),
+    own: {}, houses: {}, deck: [], anns: [], annId: 0, round: 1, loans: [], offers: [], desist: null, over: null, loanId: 0, built: 0, neg: null, turn: 0, pot: 0, phase: "roll", dice: [1, 1], dbl: 0, again: false, log: [], msg: "", seq: 0,
   };
   log(g, `Partida começou! Ordem: ${order.map((p) => p.name).join(", ")}.`);
   g.msg = `Vez de ${g.players[0].name}. Role os dados!`;
@@ -115,6 +115,7 @@ function finish(g) {
 function nextTurn(g) {
   g.dbl = 0; g.again = false; g.built = 0; let n = g.turn;
   do n = (n + 1) % g.players.length; while (g.players[n].out);
+  if (n <= g.turn) g.round++;
   g.turn = n; const p = cur(g);
   g.phase = p.jail ? "jail" : "roll";
   g.msg = p.jail ? `${p.name} está preso. Cante a soma dos dados para tentar fugir.` : `Vez de ${p.name}. Role os dados!`;
@@ -122,10 +123,12 @@ function nextTurn(g) {
 // a: roll | buy | skip | esc | next | force (passar a vez de quem caiu)
 function act(g, idx, a, guess) {
   const p = cur(g);
+  if (g.over) return "A partida acabou.";
   if (g.neg) return "Jogo pausado: há uma negociação em andamento.";
   if (a === "force") { if (idx === g.turn) return "Não pode."; log(g, `A vez de ${p.name} foi passada (sem conexão).`); if (g.phase === "buy") g.phase = "end"; nextTurn(g); g.seq++; return; }
   if (idx !== g.turn) return "Não é a sua vez.";
   if (a === "roll" && g.phase === "roll") {
+    if (p.money < 0) return "Você está com saldo negativo. Acerte as contas antes de jogar de novo.";
     const d = [d6(), d6()], sum = d[0] + d[1], dbl = d[0] === d[1];
     g.dice = d;
     if (dbl && ++g.dbl === 3) { log(g, `${p.name} tirou 3 duplas seguidas e foi preso!`); g.msg = `${p.name} tirou 3 duplas seguidas e foi para a Prisão!`; sendJail(g, p); g.again = false; ann(g, "jail", "Prisão!", g.msg); finish(g); }
@@ -143,7 +146,10 @@ function act(g, idx, a, guess) {
     const k = p.cards.indexOf("hc"); if (k < 0) return "Você não tem Habeas Corpus.";
     p.cards.splice(k, 1); p.jail = false; g.phase = "roll";
     g.msg = `${p.name} usou o Habeas Corpus e está livre. Role os dados!`; log(g, g.msg); ann(g, "sorte", "Habeas Corpus", `${p.name} saiu da Prisão.`);
-  } else if (a === "next" && g.phase === "end") nextTurn(g);
+  } else if (a === "next" && g.phase === "end") {
+    if (p.money < 0) return "Você está devendo ao Banco. Venda casas, faça um leilão, peça um empréstimo ou desista antes de passar a vez.";
+    nextTurn(g);
+  }
   else return "Ação inválida agora.";
   g.seq++;
 }
@@ -158,6 +164,7 @@ function canBuild(g, idx, i) {
   const grp = groupOf(s.g);
   if (!grp.every((k) => g.own[k] === idx)) return `Você precisa ter todas as ruas do grupo (${grp.map((k) => SP[k].n).join(", ")}).`;
   if ((g.houses[i] || 0) >= 5) return "Essa rua já tem hotel.";
+  if (g.round < g.players[idx].lock) return "Você vendeu casas ao Banco: só pode construir de novo na próxima rodada.";
   const lim = grp.length === 3 ? 3 : 2;
   if (g.built >= lim) return `Limite de ${lim} construções nesta rodada.`;
   if (p.money < s.h) return "Dinheiro insuficiente.";
@@ -177,7 +184,8 @@ function sellHouse(g, idx, i) {
   if (g.neg) return "Jogo pausado: há uma negociação em andamento.";
   const v = Math.round(s.h / 2);
   g.houses[i]--; if (!g.houses[i]) delete g.houses[i];
-  p.money += v; log(g, `${p.name} vendeu uma construção de ${s.n} ao Banco por ${fmt(v)}.`);
+  p.money += v; p.lock = g.round + 1;
+  log(g, `${p.name} vendeu uma construção de ${s.n} ao Banco por ${fmt(v)}. Só pode construir de novo na próxima rodada.`);
   g.seq++;
 }
 
@@ -203,6 +211,8 @@ function negStart(g, idx, i, value, now) {
   if (g.neg) return "Já existe uma negociação em andamento.";
   if (!s || (s.t !== "p" && s.t !== "c") || o === undefined) return "Essa propriedade não tem dono.";
   if (o === idx) return "Essa propriedade já é sua.";
+  if (g.over) return "A partida acabou.";
+  if (b.out) return "Você saiu da partida.";
   if (b.jail || g.players[o].jail) return "Ninguém preso pode negociar.";
   if (s.g && groupOf(s.g).some((k) => g.houses[k])) return "O dono precisa vender as casas desse grupo antes de negociar.";
   if (!okVal(value)) return "A oferta precisa ser em múltiplos de R$ 10 mil.";
@@ -210,6 +220,19 @@ function negStart(g, idx, i, value, now) {
   g.neg = { stage: "deal", i, buyer: idx, owner: o, value, by: idx, deadline: now + NEG_MS };
   g.msg = `Jogo pausado: ${b.name} quer comprar ${s.n} de ${g.players[o].name} por ${fmt(value)}.`;
   log(g, g.msg); g.seq++;
+}
+function auctionStart(g, idx, i, value, now) {
+  const s = SP[i], o = g.players[idx];
+  value = Math.round(+value);
+  if (g.over) return "A partida acabou.";
+  if (g.neg) return "Já existe uma negociação em andamento.";
+  if (g.own[i] !== idx) return "Essa propriedade não é sua.";
+  if (o.jail) return "Quem está preso não pode negociar.";
+  if (s.g && groupOf(s.g).some((k) => g.houses[k])) return "Venda as casas desse grupo antes de leiloar.";
+  if (!okVal(value)) return "O lance inicial precisa ser em múltiplos de R$ 10 mil.";
+  g.neg = { stage: "leilao", i, owner: idx, buyer: null, leader: null, value, deadline: now + 2 * BID_MS };
+  g.msg = `Jogo pausado: ${o.name} abriu leilão de ${s.n}, lance inicial ${fmt(value)}.`;
+  log(g, g.msg); ann(g, "prop", "Leilão!", `${o.name} está leiloando ${s.n}. Lance inicial: ${fmt(value)}.`, s.g); g.seq++;
 }
 function negReply(g, idx, kind, value, now) {
   const n = g.neg; if (!n) return "Não há negociação.";
@@ -234,8 +257,10 @@ function negReply(g, idx, kind, value, now) {
   if (kind === "bid") {
     const p = g.players[idx]; value = Math.round(+value);
     if (idx === n.owner) return "O dono não pode dar lance.";
+    if (p.out) return "Você saiu da partida.";
     if (p.jail) return "Quem está preso não pode dar lance.";
-    if (!okVal(value) || value < n.value + STEP) return `O lance mínimo é ${fmt(n.value + STEP)}.`;
+    const min = n.leader === null ? n.value : n.value + STEP;
+    if (!okVal(value) || value < min) return `O lance mínimo é ${fmt(min)}.`;
     if (value > p.money) return "Você não tem esse dinheiro.";
     n.value = value; n.leader = idx; n.deadline = now + BID_MS;
     log(g, `${p.name} deu lance de ${fmt(value)} por ${s.n}.`); g.seq++; return;
@@ -247,6 +272,7 @@ function negTimeout(g) {
   const n = g.neg; if (!n) return;
   const s = SP[n.i];
   if (n.stage === "deal") { g.msg = `O tempo da negociação por ${s.n} acabou sem acordo. O jogo continua.`; log(g, g.msg); }
+  else if (n.leader === null) { g.msg = `Ninguém deu lance por ${s.n}. Continua com ${g.players[n.owner].name}.`; log(g, g.msg); }
   else {
     const W = g.players[n.leader], O = g.players[n.owner];
     W.money -= n.value; O.money += n.value; g.own[n.i] = n.leader;
@@ -254,4 +280,98 @@ function negTimeout(g) {
   }
   g.neg = null; g.seq++;
 }
-module.exports = { SP, START, newGame, act, build, sellHouse, freeBuy, negStart, negReply, negTimeout };
+/* ---------- Empréstimos entre jogadores (o Banco não empresta) ---------- */
+const alive = (g, i) => g.players[i] && !g.players[i].out;
+function loanOffer(g, idx, to, amount, repay, note) {
+  amount = Math.round(+amount); repay = Math.round(+repay); to = +to;
+  const L = g.players[idx], B = g.players[to];
+  if (g.over) return "A partida acabou.";
+  if (!alive(g, to) || to === idx) return "Escolha outro jogador.";
+  if (L.jail || B.jail) return "Ninguém preso pode negociar.";
+  if (!okVal(amount)) return "O valor precisa ser em múltiplos de R$ 10 mil.";
+  if (!(repay >= 0) || repay % STEP) return "O valor a devolver precisa ser em múltiplos de R$ 10 mil.";
+  if (amount > L.money) return "Você não tem esse dinheiro.";
+  if (g.offers.some((o) => o.lender === idx && o.borrower === to)) return "Você já tem uma oferta esperando resposta desse jogador.";
+  const o = { id: ++g.loanId, lender: idx, borrower: to, amount, repay, note: String(note || "").slice(0, 120) };
+  g.offers.push(o);
+  log(g, `${L.name} ofereceu um empréstimo de ${fmt(amount)} a ${B.name}, para devolver ${fmt(repay)}.`); g.seq++;
+}
+function loanReply(g, idx, id, kind) {
+  const k = g.offers.findIndex((o) => o.id === +id); if (k < 0) return "Essa oferta não existe mais.";
+  const o = g.offers[k], L = g.players[o.lender], B = g.players[o.borrower];
+  if (kind === "cancel") { if (idx !== o.lender && idx !== o.borrower) return "Não pode."; g.offers.splice(k, 1); log(g, `A oferta de empréstimo de ${L.name} a ${B.name} foi recusada.`); g.seq++; return; }
+  if (kind !== "accept" || idx !== o.borrower) return "Só quem recebe a oferta pode aceitar.";
+  if (L.jail || B.jail) return "Ninguém preso pode negociar.";
+  if (L.money < o.amount) return `${L.name} não tem mais esse dinheiro.`;
+  g.offers.splice(k, 1);
+  L.money -= o.amount; B.money += o.amount;
+  g.loans.push({ id: o.id, lender: o.lender, borrower: o.borrower, amount: o.amount, due: o.repay, note: o.note });
+  g.msg = `${B.name} pegou ${fmt(o.amount)} emprestado com ${L.name}.`; log(g, g.msg); ann(g, "sorte", "Empréstimo", `${g.msg} Vai devolver ${fmt(o.repay)}.`); g.seq++;
+}
+function loanPay(g, idx, id, value) {
+  const l = g.loans.find((x) => x.id === +id); if (!l) return "Esse empréstimo não existe.";
+  if (l.borrower !== idx) return "Só quem deve pode pagar.";
+  value = Math.round(+value); const p = g.players[idx];
+  if (!(value > 0) || value > l.due) return `Pague entre R$ 1 mil e ${fmt(l.due)}.`;
+  if (value > p.money) return "Você não tem esse dinheiro.";
+  p.money -= value; l.due -= value;
+  const to = l.lender === "bank" ? "o Banco" : g.players[l.lender].name;
+  if (l.lender !== "bank") g.players[l.lender].money += value;
+  log(g, `${p.name} pagou ${fmt(value)} do empréstimo a ${to}${l.due ? `; faltam ${fmt(l.due)}` : " e quitou a dívida"}.`);
+  if (!l.due) g.loans = g.loans.filter((x) => x !== l);
+  g.seq++;
+}
+
+/* ---------- Desistência ---------- */
+const mortgage = (i) => Math.round(SP[i].p / 2);
+function holdings(g, idx) { return Object.keys(g.own).map(Number).filter((i) => g.own[i] === idx); }
+function boardValue(g, idx) { return holdings(g, idx).reduce((t, i) => t + SP[i].p + (g.houses[i] || 0) * (SP[i].h || 0), 0); }
+function bankValue(g, idx) { return holdings(g, idx).reduce((t, i) => t + mortgage(i) + Math.round((g.houses[i] || 0) * (SP[i].h || 0) / 2), 0); }
+function eliminate(g, idx, why) {
+  const p = g.players[idx]; p.out = true; p.jail = false;
+  // dívidas com quem saiu passam a ser pagas ao Banco
+  for (const l of g.loans) if (l.lender === idx) { l.lender = "bank"; log(g, `${g.players[l.borrower].name} agora deve ${fmt(l.due)} ao Banco (credor desistiu).`); }
+  // o que ele devia é pago com o que sobrou, se houver
+  for (const l of g.loans.filter((x) => x.borrower === idx)) {
+    const pay = Math.max(0, Math.min(p.money, l.due));
+    if (pay && l.lender !== "bank") g.players[l.lender].money += pay;
+    p.money -= pay; log(g, `${l.lender === "bank" ? "O Banco" : g.players[l.lender].name} recebeu ${fmt(pay)} de ${fmt(l.due)} que ${p.name} devia.`);
+  }
+  g.loans = g.loans.filter((x) => x.borrower !== idx);
+  g.offers = g.offers.filter((o) => o.lender !== idx && o.borrower !== idx);
+  p.cards = [];
+  g.msg = why; log(g, why); ann(g, "jail", "Desistência", why);
+  const left = g.players.map((q, k) => k).filter((k) => !g.players[k].out);
+  if (left.length === 1) { g.over = left[0]; g.phase = "over"; const W = g.players[left[0]]; g.msg = `${W.name} venceu a partida!`; log(g, g.msg); ann(g, "sorte", "Fim de jogo", `${W.name} venceu a partida!`); }
+  else if (g.turn === idx) { g.phase = "end"; nextTurn(g); }
+}
+function desist(g, idx, mode, to) {
+  const p = g.players[idx]; if (p.out) return "Você já saiu."; if (g.over) return "A partida acabou.";
+  if (g.neg && (g.neg.owner === idx || g.neg.buyer === idx || g.neg.leader === idx)) return "Termine a negociação em andamento antes.";
+  if (mode === "banco") {
+    const v = bankValue(g, idx); p.money += v;
+    for (const i of holdings(g, idx)) { delete g.own[i]; delete g.houses[i]; }
+    g.desist = null;
+    eliminate(g, idx, `${p.name} desistiu e vendeu tudo ao Banco pela hipoteca (${fmt(v)}).`);
+  } else if (mode === "jogador") {
+    to = +to; if (!alive(g, to) || to === idx) return "Escolha um adversário.";
+    if (g.desist) return "Já existe uma proposta de desistência esperando resposta.";
+    g.desist = { from: idx, to, value: boardValue(g, idx) };
+    log(g, `${p.name} quer desistir e vender tudo a ${g.players[to].name} por ${fmt(g.desist.value)}.`);
+  } else return "Escolha como desistir.";
+  g.seq++;
+}
+function desistReply(g, idx, kind) {
+  const d = g.desist; if (!d) return "Não há proposta.";
+  if (kind === "cancel") { if (idx !== d.from && idx !== d.to) return "Não pode."; g.desist = null; log(g, "A proposta de desistência foi recusada."); g.seq++; return; }
+  if (idx !== d.to) return "Só o adversário escolhido pode aceitar.";
+  const B = g.players[d.to], P = g.players[d.from];
+  if (B.money < d.value) return "Você não tem dinheiro para comprar tudo.";
+  B.money -= d.value; P.money += d.value;
+  for (const i of holdings(g, d.from)) g.own[i] = d.to;
+  g.desist = null;
+  eliminate(g, d.from, `${P.name} desistiu e vendeu tudo a ${B.name} por ${fmt(d.value)}.`);
+  g.seq++;
+}
+
+module.exports = { auctionStart, loanOffer, loanReply, loanPay, desist, desistReply, boardValue, bankValue, SP, START, newGame, act, build, sellHouse, freeBuy, negStart, negReply, negTimeout };
