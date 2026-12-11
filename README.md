@@ -1,0 +1,30 @@
+# Imobiliária dos Amigos
+
+Jogo de tabuleiro imobiliário para jogar online com os amigos, cada um no seu celular ou computador. Sem login: cada jogador digita o nome e escolhe a cor do seu pino.
+
+## Como jogar
+1. Uma pessoa abre o site, escolhe nome e pino e clica em **Criar sala nova**.
+2. Ela manda o link da sala (ou o código de 4 letras) para a turma.
+3. Quando todos entrarem, quem criou a sala clica em **Começar partida**.
+
+Cada jogador começa com **R$ 2.558.000**.
+
+## Regras da casa já implementadas
+- Dinheiro dos reveses do Sorte ou Revés vai para o acumulado do **Feriado**.
+- Na Prisão, o jogador "canta" a soma dos dados; se acertar, paga R$ 50 mil de propina e sai andando.
+
+Ainda faltam: casas (2 por rodada, 3 com o grupo completo), leilões, negociações, empréstimos entre jogadores e falência.
+
+## Rodar no computador
+```
+npm install
+npm start
+```
+Abra http://localhost:3000
+
+## Publicar grátis no Render
+1. Entre em https://render.com com a sua conta do GitHub.
+2. Clique em **New > Blueprint** e escolha este repositório. O arquivo `render.yaml` já configura tudo.
+3. Clique em **Apply**. Em alguns minutos o site fica no ar num endereço `https://….onrender.com`.
+
+No plano grátis o servidor "dorme" depois de 15 minutos sem ninguém jogando e leva cerca de 1 minuto para acordar. As salas ficam na memória do servidor, então uma partida se perde se o servidor reiniciar.

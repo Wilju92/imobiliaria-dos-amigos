@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Imobiliária dos Amigos</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festivo, de mesa de jogo entre amigos, sem cara de produto comercial
+   IDEA: uma toalha de feltro verde-petróleo com um tabuleiro de papelão claro por cima
+   PICTURE: o próprio tabuleiro 11x11 com pinos coloridos de mapa andando nas casas
+   COLOUR and TYPE: petróleo #0e4744, papel #f6f3ea, amarelo-sol #ffc83d; Baloo 2 + Nunito
+   LAYOUT: tabuleiro grande à esquerda, painel de jogadores à direita; empilha abaixo de 900px */
+:root{color-scheme:light dark;--felt:light-dark(#0e4744,#082a28);--felt2:light-dark(#135955,#0c3633);--paper:light-dark(#f6f3ea,#1d2624);--paper2:light-dark(#ece7d8,#26302e);--ink:light-dark(#1b2321,#eef0ea);--mute:light-dark(#5b6662,#a6b0ab);--sun:#ffc83d;--line:light-dark(#cfc7b2,#3b4744)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 30% 20%,var(--felt2),var(--felt) 70%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit}
+.btn{min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:var(--sun);color:#2a1f00;font-weight:800;cursor:pointer;box-shadow:0 3px 0 #c99412}
+.btn:hover{filter:brightness(1.05)}.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #c99412}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.alt{background:var(--paper2);color:var(--ink);box-shadow:0 3px 0 var(--line)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,12px)}
+.card{background:var(--paper);border-radius:18px;padding:clamp(16px,2.5vw,28px);box-shadow:0 10px 30px #0005}
+/* Lobby */
+#lobby .hero{color:#fff;margin-bottom:20px}
+#lobby .hero h1{font-size:clamp(34px,6vw,52px);text-wrap:balance}
+#lobby .hero p{margin:6px 0 0;opacity:.85;max-width:60ch}
+.lob{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+@media(max-width:800px){.lob{grid-template-columns:minmax(0,1fr)}}
+label.f{display:block;font-weight:800;margin:0 0 6px}
+input[type=text]{width:100%;min-height:48px;font-size:17px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--paper2);color:var(--ink)}
+.colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin:8px 0 18px}
+.cbtn{border-radius:14px;border:2px solid var(--line);background:var(--paper2);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px}
+.cbtn svg{width:34px;height:44px;filter:drop-shadow(0 2px 1px #0004)}
+.cbtn[aria-pressed=true]{border-color:var(--ink);background:var(--paper);box-shadow:0 0 0 3px var(--sun)}
+.cbtn:disabled{opacity:.25;cursor:not-allowed}
+.cbtn small{font-size:12px;color:var(--mute)}
+.plist{list-style:none;margin:10px 0 16px;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:var(--paper2);border-radius:12px;padding:8px 12px}
+.plist li svg{width:22px;height:30px;flex:none}
+.plist li b{flex:1}
+.x{border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;min-width:44px;min-height:44px}
+.note{font-size:14px;color:var(--mute)}
+.code{font-family:"Baloo 2";font-size:44px;font-weight:800;letter-spacing:.08em;line-height:1}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:#2e9a4a;flex:none}.dot.off{background:#aaa}
+.wait{font-weight:800;opacity:.9}
+.err{color:#d32f2f;font-weight:700}
+.money{font-family:"Baloo 2";font-size:28px;font-weight:800;white-space:nowrap}
+/* Jogo */
+
+.top{display:flex;align-items:center;gap:12px;color:#fff;margin-bottom:14px;flex-wrap:wrap}
+.top h1{font-size:28px;flex:1}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.board{--s:min(100%,calc(100vh - 110px));width:var(--s);max-width:820px;aspect-ratio:1;margin:0 auto;display:grid;grid-template-columns:1.55fr repeat(9,1fr) 1.55fr;grid-template-rows:1.55fr repeat(9,1fr) 1.55fr;gap:2px;background:#0b2e2c;padding:2px;border-radius:10px;box-shadow:0 18px 40px #0007;container-type:inline-size}
+.sp{position:relative;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:clamp(7px,1.25cqi,11px);line-height:1.1;padding:2px;cursor:pointer;overflow:hidden;border:0;color:var(--ink)}
+.sp:hover{background:var(--paper2)}
+.sp .bd{position:absolute;background:var(--g)}
+.sp.b .bd{left:0;right:0;top:0;height:22%}.sp.t .bd{left:0;right:0;bottom:0;height:22%}
+.sp.l .bd{top:0;bottom:0;right:0;width:22%}.sp.r .bd{top:0;bottom:0;left:0;width:22%}
+.sp.b{padding-top:26%}.sp.t{padding-bottom:26%}.sp.l{padding-right:24%}.sp.r{padding-left:24%}
+.sp .nm{font-weight:800}.sp .pr{color:var(--mute);margin-top:2px;white-space:nowrap}
+.sp .own{position:absolute;width:clamp(7px,1.7cqi,13px);aspect-ratio:1;border-radius:50%;border:1.5px solid #0006;background:var(--o);z-index:1}
+.sp.b .own{bottom:3px;right:3px}.sp.t .own{top:3px;right:3px}.sp.l .own{left:3px;bottom:3px}.sp.r .own{right:3px;bottom:3px}
+.sp .ic{font-size:1.9em;line-height:1}
+.sp.corner{font-size:clamp(8px,1.55cqi,14px);background:var(--paper2)}
+.sp.corner .ic{font-size:2.6em}
+.center{grid-column:2/11;grid-row:2/11;background:radial-gradient(circle at 50% 40%,#1a6a64,#0e4744);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.6cqi,14px);color:#fff;padding:4%;text-align:center}
+.center h2{font-size:clamp(18px,5cqi,40px);color:var(--sun);text-shadow:0 3px 0 #0005}
+.turn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:clamp(13px,2.2cqi,18px)}
+.turn svg{width:20px;height:26px}
+.dice{display:flex;gap:12px}
+.die{width:clamp(36px,8cqi,64px);aspect-ratio:1;background:#fff;border-radius:18%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12%;box-shadow:0 4px 0 #bbb,0 6px 12px #0006}
+.die i{width:70%;aspect-ratio:1;border-radius:50%;background:#1b2321;place-self:center;visibility:hidden}
+.die i.on{visibility:visible}
+.die.roll{animation:roll .5s ease-out}
+@keyframes roll{0%{transform:rotate(0) scale(.8)}60%{transform:rotate(300deg) scale(1.1)}100%{transform:rotate(360deg) scale(1)}}
+@media(prefers-reduced-motion:reduce){.die.roll{animation:none}.tok{transition:none!important}}
+.msg{max-width:46ch;font-size:clamp(12px,2cqi,16px);min-height:2.6em}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.acts .btn{min-height:40px;padding:6px 14px}
+.acts select{min-height:40px;border-radius:10px;padding:4px 8px;font-weight:800}
+.pot{font-size:clamp(11px,1.8cqi,14px);background:#0005;border-radius:999px;padding:4px 12px}
+.tok{position:absolute;aspect-ratio:3/4;z-index:5;transition:left .18s,top .18s;pointer-events:none;filter:drop-shadow(0 3px 2px #0007)}
+.tok svg{width:100%;height:100%}
+.bwrap{position:relative}
+/* Painel */
+.side{display:grid;gap:14px}
+.pc{background:var(--paper);border-radius:14px;padding:12px 14px;border:3px solid transparent}
+.pc.now{border-color:var(--sun)}
+.pc .h{display:flex;align-items:center;gap:10px}
+.pc .h svg{width:24px;height:32px;flex:none}
+.pc .h b{flex:1;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .m{font-family:"Baloo 2";font-weight:800;font-size:19px;white-space:nowrap}
+.pc .m.neg{color:#d32f2f}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chip{font-size:12px;padding:1px 7px;border-radius:6px;background:var(--g);color:#fff;text-shadow:0 1px 1px #0008}
+.tag{font-size:12px;font-weight:800;background:#d32f2f;color:#fff;border-radius:6px;padding:1px 6px}
+.log{background:var(--paper);border-radius:14px;padding:12px 14px;max-height:260px;overflow:auto;font-size:14px}
+.log h3{font-size:18px;margin-bottom:6px}
+.log p{margin:0 0 4px;color:var(--mute)}.log p:first-of-type{color:var(--ink);font-weight:700}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(360px,92vw);background:var(--paper);color:var(--ink);box-shadow:0 20px 50px #0008}
+dialog::backdrop{background:#0008}
+.dh{padding:16px 18px;background:var(--g,#555);color:#fff}
+.dh h3{font-size:24px;text-shadow:0 1px 2px #0006}
+.db{padding:14px 18px 18px}
+.db table{width:100%;border-collapse:collapse;font-size:15px}
+.db td{padding:4px 0;border-bottom:1px solid var(--line)}.db td+td{text-align:right;white-space:nowrap;font-weight:700}
+</style>
+</head>
+<body>
+
+<section id="home" class="wrap">
+  <div class="hero" style="color:#fff;margin-bottom:20px">
+    <h1 style="font-size:clamp(34px,6vw,52px);text-wrap:balance">Imobiliária dos Amigos</h1>
+    <p style="margin:6px 0 0;opacity:.85;max-width:60ch">Digite seu nome, escolha a cor do seu pino e crie uma sala ou entre na de um amigo. Cada jogador começa com <b>R$ 2.558.000</b>.</p>
+  </div>
+  <div class="lob">
+    <form class="card" id="joinForm">
+      <label class="f" for="pname">Seu nome</label>
+      <input type="text" id="pname" maxlength="16" autocomplete="off" placeholder="Ex.: Ana">
+      <p style="margin:16px 0 0;font-weight:800">Seu pino</p>
+      <div class="colors" id="colors" role="group" aria-label="Cor do pino"></div>
+      <div id="joinBox">
+        <label class="f" for="pcode">Código da sala</label>
+        <div class="row"><input type="text" id="pcode" maxlength="4" autocomplete="off" placeholder="Ex.: KZPQ" style="max-width:160px;text-transform:uppercase;letter-spacing:.1em;font-weight:800"><button class="btn" type="submit" id="joinBtn">Entrar na sala</button></div>
+      </div>
+      <p class="err" id="joinErr" role="status"></p>
+    </form>
+    <div class="card">
+      <h2 style="font-size:26px">Primeira vez?</h2>
+      <p>Uma pessoa cria a sala e manda o link para a turma. Cada um abre no seu celular ou computador, escolhe nome e pino, e quem criou a sala começa a partida.</p>
+      <button class="btn" id="createBtn">Criar sala nova</button>
+      <p class="note" id="conn" style="margin-top:12px">Conectando ao servidor…</p>
+    </div>
+  </div>
+</section>
+
+<section id="sala" class="wrap" style="display:none">
+  <div class="lob">
+    <div class="card">
+      <p class="note" style="margin:0">Código da sala</p>
+      <div class="code" id="scode"></div>
+      <p>Mande este link para os amigos:</p>
+      <div class="row"><input type="text" id="slink" readonly style="flex:1;min-width:200px"><button class="btn alt" id="copyBtn">Copiar link</button></div>
+      <p class="note" style="margin-top:16px">De 2 a 6 jogadores. Quem criou a sala começa a partida.</p>
+    </div>
+    <div class="card">
+      <h2 style="font-size:26px">Na mesa</h2>
+      <ul class="plist" id="plist"></ul>
+      <div class="row"><button class="btn" id="startBtn">Começar partida</button><button class="btn alt" id="leaveBtn">Sair da sala</button></div>
+      <p class="err" id="salaErr" role="status"></p>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="wrap" style="display:none">
+  <div class="top">
+    <h1>Imobiliária dos Amigos</h1>
+    <span id="gcode" class="pot"></span>
+    <button class="btn alt" id="newBtn">Nova partida</button>
+  </div>
+  <div class="layout">
+    <div class="bwrap" id="bwrap"><div class="board" id="board"></div><div id="toks"></div></div>
+    <aside class="side">
+      <div id="pcards" class="side"></div>
+      <div class="log"><h3>Últimas jogadas</h3><div id="log"></div></div>
+    </aside>
+  </div>
+</section>
+
+<dialog id="dlg"><div class="dh" id="dh"><h3 id="dt"></h3></div><div class="db"><table id="dtab"></table><p style="text-align:right;margin:12px 0 0"><button class="btn alt" id="dclose">Fechar</button></p></div></dialog>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/tabuleiro.js"></script>
+<script>
+{
+const COLORS=[["Vermelho","#e53935"],["Laranja","#fb8c00"],["Amarelo","#fdd835"],["Lima","#9ccc3a"],["Verde","#2e7d32"],["Turquesa","#00acc1"],["Azul","#1e88e5"],["Marinho","#283593"],["Roxo","#8e24aa"],["Rosa","#ec407a"],["Marrom","#6d4c41"],["Cinza","#90a4ae"],["Branco","#fafafa"],["Preto","#212121"]];
+const G={roxo:"#7b3fa0",ceu:"#4fb3e8",rosa:"#e85d9a",lar:"#f08a24",ver:"#d93a2b",ama:"#f2c418",vde:"#2f9a4a",azu:"#1f4fa8"};
+const GN={roxo:"Roxo",ceu:"Azul-claro",rosa:"Rosa",lar:"Laranja",ver:"Vermelho",ama:"Amarelo",vde:"Verde",azu:"Azul"};
+const SP=window.SP,BRIBE=50,GO=200;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=v=>(v<0?"-":"")+"R$ "+(Math.abs(v)*1000).toLocaleString("pt-BR");
+const pin=c=>`<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1C6 1 2 5.4 2 11c0 7.6 10 20 10 20s10-12.4 10-20C22 5.4 18 1 12 1z" fill="${esc(c)}" stroke="#0007" stroke-width="1.3"/><ellipse cx="8.5" cy="7" rx="3" ry="2" fill="#fff" opacity=".45"/><circle cx="12" cy="11" r="4" fill="#fff" opacity=".92"/></svg>`;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+let token=ls.get("imob-token");if(!token){token=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now());ls.set("imob-token",token)}
+$("pname").value=ls.get("imob-nome")||"";
+let sel=null,R=null,me=null,peek=null,shown={};
+const urlCode=(new URLSearchParams(location.search).get("sala")||"").toUpperCase().slice(0,4);
+if(urlCode)$("pcode").value=urlCode;
+const sock=io();
+
+/* ---------- Tela inicial ---------- */
+function renderColors(){
+  const used=new Set((peek?.lobby||[]).map(p=>p.color));
+  if(sel&&used.has(sel))sel=null;
+  $("colors").innerHTML=COLORS.map(([n,c])=>`<button type="button" class="cbtn" data-c="${c}" aria-label="${n}" aria-pressed="${sel===c}" ${used.has(c)?"disabled":""}>${pin(c)}<small>${n}</small></button>`).join("");
+}
+$("colors").addEventListener("click",e=>{const b=e.target.closest(".cbtn");if(!b||b.disabled)return;sel=b.dataset.c;renderColors()});
+function lookCode(){const c=$("pcode").value.trim().toUpperCase();if(c.length!==4){peek=null;renderColors();return}
+  sock.emit("ver",{code:c},res=>{peek=res.ok?res.room:null;$("joinErr").textContent=res.ok?"":res.err;renderColors()})}
+$("pcode").addEventListener("input",lookCode);
+function form(){const name=$("pname").value.trim();if(!name){$("joinErr").textContent="Digite seu nome.";return null}
+  if(!sel){$("joinErr").textContent="Escolha a cor do seu pino.";return null}ls.set("imob-nome",name);return{token,name,color:sel}}
+function entered(res){if(res.err){$("joinErr").textContent=res.err;return}$("joinErr").textContent="";me=res.pid;ls.set("imob-sala",res.code);history.replaceState(null,"","?sala="+res.code)}
+$("joinForm").addEventListener("submit",e=>{e.preventDefault();const f=form();if(!f)return;const code=$("pcode").value.trim().toUpperCase();
+  if(code.length!==4){$("joinErr").textContent="Digite o código de 4 letras da sala, ou crie uma sala nova.";return}
+  sock.emit("entrar",{...f,code},entered)});
+$("createBtn").addEventListener("click",()=>{const f=form();if(f)sock.emit("criar",f,entered)});
+
+sock.on("connect",()=>{$("conn").textContent="Conectado.";
+  const saved=urlCode||ls.get("imob-sala");
+  if(saved)sock.emit("entrar",{token,code:saved},res=>{if(res.ok)entered(res);else{ls.set("imob-sala",null);if(urlCode)lookCode()}});
+});
+sock.on("disconnect",()=>{$("conn").textContent="Sem conexão. Tentando de novo…"});
+sock.on("connect_error",()=>{$("conn").textContent="O servidor está acordando, aguarde alguns segundos…"});
+sock.on("removido",()=>{R=null;me=null;ls.set("imob-sala",null);history.replaceState(null,"",location.pathname);show();$("joinErr").textContent="Você foi removido da sala."});
+sock.on("estado",st=>{R=st;show()});
+
+/* ---------- Sala ---------- */
+function renderSala(){
+  $("scode").textContent=R.code;$("slink").value=location.origin+location.pathname+"?sala="+R.code;
+  const host=R.host===me;
+  $("plist").innerHTML=R.lobby.map(p=>`<li>${pin(p.color)}<span class="dot ${p.online?"":"off"}" title="${p.online?"Conectado":"Desconectado"}"></span><b>${esc(p.name)}${p.pid===me?" (você)":""}${p.pid===R.host?" · anfitrião":""}</b>${host&&p.pid!==me?`<button class="x" data-rm="${esc(p.pid)}" aria-label="Remover ${esc(p.name)}">×</button>`:""}</li>`).join("");
+  $("startBtn").style.display=host?"":"none";$("startBtn").disabled=R.lobby.length<2;
+  $("salaErr").textContent=host?(R.lobby.length<2?"Esperando pelo menos mais 1 jogador.":""):"Esperando o anfitrião começar a partida…";
+}
+$("plist").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b)sock.emit("remover",{pid:b.dataset.rm})});
+$("startBtn").addEventListener("click",()=>sock.emit("comecar",{},r=>{if(r.err)$("salaErr").textContent=r.err}));
+$("leaveBtn").addEventListener("click",()=>sock.emit("sair",{},()=>{R=null;me=null;ls.set("imob-sala",null);history.replaceState(null,"",location.pathname);peek=null;show()}));
+$("copyBtn").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("slink").value);$("copyBtn").textContent="Copiado!"}catch(e){$("slink").select();$("copyBtn").textContent="Selecione e copie"}setTimeout(()=>$("copyBtn").textContent="Copiar link",2000)});
+
+/* ---------- Tabuleiro ---------- */
+function rc(i){if(i<=10)return[10,10-i];if(i<=20)return[10-(i-10),0];if(i<=30)return[0,i-20];return[i-30,10]}
+function side(i){if(i%10===0)return"corner";if(i<10)return"b";if(i<20)return"l";if(i<30)return"t";return"r"}
+const ICON={sr:"?",tax:"%",bonus:"$",c:"⚙",go:"➜",jail:"▦",fer:"☀",gojail:"⚑"};
+function buildBoard(){
+  $("board").innerHTML=SP.map((s,i)=>{const[r,c]=rc(i),sd=side(i),g=s.g?`;--g:${G[s.g]}`:"";
+    const inner=s.t==="p"?`<span class="bd"></span><span class="nm">${s.n}</span><span class="pr">${fmt(s.p)}</span>`
+      :`<span class="ic" aria-hidden="true">${ICON[s.t]}</span><span class="nm">${s.n}</span>${s.p?`<span class="pr">${fmt(s.p)}</span>`:""}${s.v?`<span class="pr">${fmt(s.v)}</span>`:""}`;
+    return`<button class="sp ${sd}" data-i="${i}" style="grid-row:${r+1};grid-column:${c+1}${g}">${inner}<span class="own" hidden></span></button>`}).join("")+
+  `<div class="center"><h2>Imobiliária dos Amigos</h2><div class="turn" id="turn"></div><div class="dice"><div class="die" id="d1"></div><div class="die" id="d2"></div></div><div class="msg" id="msg" role="status"></div><div class="acts" id="acts"></div><div class="pot" id="pot"></div></div>`;
+}
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function drawDie(el,n){el.innerHTML=Array.from({length:9},(_,k)=>`<i class="${PIPS[n].includes(k)?"on":""}"></i>`).join("")}
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+let lastSeq=-1;
+function placeTokens(){
+  const g=R.game,b=$("board"),br=b.getBoundingClientRect(),wr=$("bwrap").getBoundingClientRect(),toks=$("toks");
+  if(toks.children.length!==g.players.length)toks.innerHTML=g.players.map(p=>`<div class="tok">${pin(p.color)}</div>`).join("");
+  const groups={};g.players.forEach((p,k)=>{const at=shown[p.pid]??p.pos;(groups[at]=groups[at]||[]).push(k)});
+  g.players.forEach((p,k)=>{const t=toks.children[k],at=shown[p.pid]??p.pos;
+    const cell=b.querySelector(`[data-i="${at}"]`).getBoundingClientRect();
+    const gr=groups[at],j=gr.indexOf(k),n=gr.length,w=br.width*.03,h=w*4/3;
+    const ox=n>1?((j%3)-(Math.min(n,3)-1)/2)*w*.75:0,oy=n>3?(j<3?-h*.3:h*.3):0;
+    t.style.width=w+"px";t.style.left=(cell.left-wr.left+cell.width/2-w/2+ox)+"px";t.style.top=(cell.top-wr.top+cell.height/2-h*.85+oy)+"px"});
+}
+function animate(){
+  // anda casa a casa até a posição nova (pulo direto se for para a Prisão)
+  const g=R.game;let pending=false;
+  for(const p of g.players){const from=shown[p.pid];if(from===undefined||from===p.pos){shown[p.pid]=p.pos;continue}
+    const diff=(p.pos-from+40)%40;
+    if(diff>12||reduce)shown[p.pid]=p.pos;else{shown[p.pid]=(from+1)%40;pending=true}}
+  placeTokens();if(pending)setTimeout(animate,190);
+}
+const ro=new ResizeObserver(()=>{if(R?.game)placeTokens()});ro.observe(document.body);
+
+function renderGame(){
+  const g=R.game,p=g.players[g.turn],mine=p.pid===me;
+  $("gcode").textContent="Sala "+R.code;$("newBtn").style.display=R.host===me?"":"none";
+  $("turn").innerHTML=`${pin(p.color)}<span>${mine?"Sua vez!":"Vez de "+esc(p.name)}</span>`;
+  if(g.seq!==lastSeq){for(const[id,n]of[["d1",g.dice[0]],["d2",g.dice[1]]]){const el=$(id);drawDie(el,n);if(lastSeq>=0){el.classList.remove("roll");void el.offsetWidth;el.classList.add("roll")}}lastSeq=g.seq}
+  $("msg").textContent=g.msg;$("pot").textContent=`Acumulado do Feriado: ${fmt(g.pot)}`;
+  const a=$("acts"),online=R.lobby.find(x=>x.pid===p.pid)?.online;
+  if(!mine)a.innerHTML=`<span class="wait">Aguardando ${esc(p.name)}…</span>${online?"":` <button class="btn alt" data-a="force">Passar a vez (desconectado)</button>`}`;
+  else if(g.phase==="roll")a.innerHTML=`<button class="btn" data-a="roll">Rolar dados</button>`;
+  else if(g.phase==="buy"){const s=SP[p.pos];a.innerHTML=`<button class="btn" data-a="buy" ${p.money<s.p?"disabled":""}>Comprar por ${fmt(s.p)}</button><button class="btn alt" data-a="skip">Não comprar</button>`}
+  else if(g.phase==="jail")a.innerHTML=`<select id="guess" aria-label="Soma cantada">${Array.from({length:11},(_,k)=>`<option ${k+2===7?"selected":""}>${k+2}</option>`).join("")}</select><button class="btn" data-a="esc">Tentar fugir</button>`;
+  else a.innerHTML=`<button class="btn" data-a="next">Passar a vez</button>`;
+  document.querySelectorAll(".sp").forEach(el=>{const i=+el.dataset.i,o=g.own[i],d=el.querySelector(".own");
+    if(o!==undefined){d.hidden=false;d.style.setProperty("--o",g.players[o].color)}else d.hidden=true});
+  $("pcards").innerHTML=g.players.map((q,k)=>{const props=Object.keys(g.own).filter(i=>g.own[i]===k).map(Number).sort((a,b)=>a-b),on=R.lobby.find(x=>x.pid===q.pid)?.online;
+    return`<div class="pc ${k===g.turn?"now":""}"><div class="h">${pin(q.color)}<span class="dot ${on?"":"off"}"></span><b>${esc(q.name)}${q.pid===me?" (você)":""}</b>${q.jail?'<span class="tag">Preso</span>':""}<span class="m ${q.money<0?"neg":""}">${fmt(q.money)}</span></div>
+    ${props.length?`<div class="chips">${props.map(i=>`<span class="chip" style="--g:${SP[i].g?G[SP[i].g]:"#555"}">${SP[i].n}</span>`).join("")}</div>`:""}</div>`}).join("");
+  $("log").innerHTML=g.log.map(t=>`<p>${esc(t)}</p>`).join("");
+  animate();
+}
+$("board").addEventListener("click",e=>{
+  const b=e.target.closest("[data-a]");
+  if(b){b.disabled=true;sock.emit("acao",{a:b.dataset.a,guess:$("guess")?.value},r=>{if(r.err){$("msg").textContent=r.err;b.disabled=false}});return}
+  const c=e.target.closest(".sp");if(c)showSpace(+c.dataset.i);
+});
+function showSpace(i){
+  const s=SP[i],g=R.game,o=g?.own[i];
+  $("dh").style.setProperty("--g",s.g?G[s.g]:"#0e4744");$("dt").textContent=s.n;
+  const rows=[];
+  if(s.t==="p")rows.push(["Grupo",GN[s.g]],["Preço",fmt(s.p)],["Aluguel",fmt(s.r)],["Aluguel com o grupo todo",fmt(s.r*2)],["Casas por rodada",(s.g==="roxo"||s.g==="rosa")?"até 2":"até 3 com o grupo todo"]);
+  else if(s.t==="c")rows.push(["Preço",fmt(s.p)],["Aluguel","soma dos dados × R$ 5 mil × companhias do dono"]);
+  else if(s.t==="sr")rows.push(["Sorte","você recebe do Banco"],["Revés","você paga, e o valor vai para o Feriado"]);
+  else if(s.t==="fer")rows.push(["Acumulado agora",fmt(g?g.pot:0)]);
+  else if(s.t==="jail")rows.push(["Fuga","cante a soma dos dados; acertou, paga "+fmt(BRIBE)+" e sai"]);
+  else if(s.t==="go")rows.push(["Ao passar",fmt(GO)]);
+  else if(s.v)rows.push(["Valor",fmt(s.v)]);
+  if(g&&(s.t==="p"||s.t==="c"))rows.push(["Dono",o===undefined?"Banco (à venda)":g.players[o].name]);
+  $("dtab").innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("");
+  $("dlg").showModal();
+}
+$("dclose").addEventListener("click",()=>$("dlg").close());
+let armed=false;
+$("newBtn").addEventListener("click",()=>{
+  if(!armed){armed=true;$("newBtn").textContent="Confirmar: encerrar partida?";setTimeout(()=>{armed=false;$("newBtn").textContent="Nova partida"},4000);return}
+  armed=false;$("newBtn").textContent="Nova partida";sock.emit("nova",{});
+});
+
+function show(){
+  const scr=!R?"home":R.game?"game":"sala";
+  for(const id of["home","sala","game"])$(id).style.display=id===scr?"block":"none";
+  if(scr==="home")renderColors();
+  else if(scr==="sala"){shown={};lastSeq=-1;$("toks").innerHTML="";renderSala()}
+  else{if(!$("board").children.length)buildBoard();renderGame()}
+}
+show();
+}
+</script>
+</body>
+</html>
