@@ -217,6 +217,9 @@ dialog::backdrop{background:#0008}
 .f2 select,.f2 input{min-height:44px;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--paper2);color:var(--ink)}
 .opt{border:2px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
 .pchip.out{opacity:.45}
+.sp.mort{background:repeating-linear-gradient(135deg,var(--paper) 0 6px,var(--paper2) 6px 12px);opacity:.7}
+.sp.mort .nm::after{content:" (hip.)";font-weight:400}
+@media(max-width:640px){.sp.mort .nm::after{content:none}}
 </style>
 </head>
 <body>
@@ -401,11 +404,12 @@ function renderGame(){
   else if(!mine)a.innerHTML=`<span class="wait">Aguardando ${esc(p.name)}…</span>${online?"":` <button class="btn alt" data-a="force">Passar a vez (desconectado)</button>`}`;
   else if(g.phase==="roll")a.innerHTML=`<button class="btn" data-a="roll">Rolar dados</button>`;
   else if(g.phase==="buy"){const s=SP[p.pos];a.innerHTML=`<button class="btn" data-a="buy" ${p.money<s.p?"disabled":""}>Comprar por ${fmt(s.p)}</button><button class="btn alt" data-a="skip">Não comprar</button>`}
-  else if(g.phase==="jail")a.innerHTML=`<select id="guess" aria-label="Soma cantada">${Array.from({length:11},(_,k)=>`<option ${k+2===7?"selected":""}>${k+2}</option>`).join("")}</select><button class="btn" data-a="esc">Tentar fugir</button>${p.cards?.includes("hc")?`<button class="btn alt" data-a="hc">Usar Habeas Corpus</button>`:""}`;
+  else if(g.phase==="jail")a.innerHTML=`<select id="guess" aria-label="Soma cantada">${Array.from({length:11},(_,k)=>`<option ${k+2===7?"selected":""}>${k+2}</option>`).join("")}</select><button class="btn" data-a="esc">Tentar fugir (${(p.jailTries||0)+1}ª de 3)</button>${p.cards?.includes("hc")?`<button class="btn alt" data-a="hc">Usar Habeas Corpus</button>`:""}`;
   else a.innerHTML=`<button class="btn" data-a="next">Passar a vez</button>`;
   // dono e casas em cada casa do tabuleiro
   document.querySelectorAll(".sp").forEach(el=>{const i=+el.dataset.i,o=g.own[i],d=el.querySelector(".own");
     if(o!==undefined){d.hidden=false;d.style.setProperty("--o",g.players[o].color)}else d.hidden=true;
+    el.classList.toggle("mort",!!g.mort?.[i]);
     const bd=el.querySelector(".bd");if(bd){const h=g.houses[i]||0;bd.innerHTML=h===5?'<i class="hs hotel"></i>':'<i class="hs"></i>'.repeat(h)}});
   // meu patrimônio embaixo
   if(mi>=0){const q=g.players[mi],props=Object.keys(g.own).filter(i=>g.own[i]===mi).map(Number).sort((x,y)=>x-y);
@@ -550,20 +554,23 @@ function fillSpace(i){
   else if(s.t==="c")rows.push(["Preço",fmt(s.p)],["Aluguel","soma dos dados × R$ 5 mil × companhias do dono"]);
   else if(s.t==="sr")rows.push(["Sorte","você recebe do Banco"],["Revés","você paga, e o valor vai para o Feriado"]);
   else if(s.t==="fer")rows.push(["Acumulado agora",fmt(g?g.pot:0)]);
-  else if(s.t==="jail")rows.push(["Fuga","cante a soma dos dados; acertou, paga "+fmt(BRIBE)+" e sai"]);
+  else if(s.t==="jail")rows.push(["Habeas Corpus","sai na hora, sem pagar"],["Cantar a soma","acertou, paga "+fmt(BRIBE)+" e sai"],["Dupla nos dados","sai sem pagar"],["3 rodadas preso","paga "+fmt(BRIBE)+" e sai"]);
   else if(s.t==="go")rows.push(["Ao passar",fmt(GO)]);
   else if(s.v)rows.push(["Valor",fmt(s.v)]);
-  if(g&&(s.t==="p"||s.t==="c"))rows.push(["Dono",o===undefined?"Banco (à venda)":g.players[o].name]);
+  if(g&&(s.t==="p"||s.t==="c"))rows.push(["Dono",o===undefined?"Banco (à venda)":g.players[o].name+(g.mort[i]?" (hipotecada)":"")]);
+  if(s.t==="p"||s.t==="c")rows.push(["Hipoteca",fmt(Math.round(s.p/2))]);
   $("dtab").innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("");
   let acts="";
   if(g&&o!==undefined&&mi>=0){
     if(o===mi&&s.t==="p"){
-      const lim=groupOf(s.g).length===3?3:2;
       acts+=`<button class="btn" data-d="construir" ${h>=5?"disabled":""}>${h===4?"Construir hotel":"Construir casa"} (${fmt(s.h)})</button>`;
       if(g.round<(g.players[mi].lock||0))acts+=`<p class="note" style="margin:0">Você vendeu casas: só constrói de novo na próxima rodada.</p>`;
       if(h)acts+=`<button class="btn alt" data-d="vender">Vender ${h===5?"hotel":"uma casa"} ao Banco (${fmt(Math.round(s.h/2))})</button>`;
-      acts+=`<p class="note" style="margin:0">Você pode fazer até ${lim} construções por rodada neste grupo, na sua vez. Já fez ${g.turn===mi?g.built:0} nesta rodada.</p>`;
+      acts+=`<p class="note" style="margin:0">Você só constrói na sua vez, parado em uma rua deste grupo, até 2 construções por turno. Já fez ${g.turn===mi?g.built:0} neste turno.</p>`;
     }
+    if(o===mi&&!g.neg){const mv=Math.round(s.p/2),um=Math.round(s.p*.55);
+      if(g.mort[i])acts+=`<button class="btn" data-d="pagarhipoteca">Pagar hipoteca (${fmt(um)})</button><p class="note" style="margin:0">Hipotecada: ninguém paga aluguel aqui até você quitar.</p>`;
+      else if(!groupOf(s.g||"x").some(k=>g.houses[k]))acts+=`<button class="btn alt" data-d="hipotecar">Hipotecar no Banco (receber ${fmt(mv)})</button>`}
     if(o===mi&&!g.neg&&!groupOf(s.g||"x").some(k=>g.houses[k]))acts+=`<div class="num"><input type="number" id="dval" min="10" step="10" value="${Math.round(s.p/2/10)*10||10}" aria-label="Lance inicial em mil reais"><span>mil</span><button class="btn alt" data-d="leiloar">Leiloar para todos</button></div>
       <p class="note" style="margin:0">Toda venda vai a leilão. O jogo pausa e cada lance reinicia o relógio de 10 segundos.</p>`;
     if(o!==mi&&!g.neg){
@@ -576,7 +583,7 @@ function fillSpace(i){
   $("dacts").innerHTML=acts;
 }
 $("dacts").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b)return;const ev=b.dataset.d;
-  sock.emit(ev,{i:openSp,value:+($("dval")?.value||0)},r=>{if(r.err)$("derr").textContent=r.err;else{$("derr").textContent="";if(ev==="negociar"||ev==="compralivre"||ev==="leiloar")$("dlg").close()}})});
+  sock.emit(ev,{i:openSp,value:+($("dval")?.value||0)},r=>{if(r.err)$("derr").textContent=r.err;else{$("derr").textContent="";if(ev==="negociar"||ev==="compralivre"||ev==="leiloar")$("dlg").close();else fillSpace(openSp)}})});
 $("dclose").addEventListener("click",()=>$("dlg").close());
 $("dlg").addEventListener("close",()=>{openSp=null});
 let armed=false,lastDice="";

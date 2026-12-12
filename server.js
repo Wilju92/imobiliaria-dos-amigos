@@ -3,7 +3,7 @@ const http = require("http");
 const path = require("path");
 const crypto = require("crypto");
 const { Server } = require("socket.io");
-const { auctionStart, loanOffer, loanReply, loanPay, desist, desistReply, newGame, act, SP, START, build, sellHouse, freeBuy, negStart, negReply, negTimeout } = require("./game");
+const { mortgageProp, unmortgageProp, auctionStart, loanOffer, loanReply, loanPay, desist, desistReply, newGame, act, SP, START, build, sellHouse, freeBuy, negStart, negReply, negTimeout } = require("./game");
 
 const COLORS = ["#e53935", "#fb8c00", "#fdd835", "#9ccc3a", "#2e7d32", "#00acc1", "#1e88e5", "#283593", "#8e24aa", "#ec407a", "#6d4c41", "#90a4ae", "#fafafa", "#212121"];
 const app = express();
@@ -105,6 +105,8 @@ io.on("connection", (sock) => {
   const run = (cb, fn) => { const r = room(), i = myIdx(r); if (i < 0) return ok(cb, { err: "Você não está nesta partida." }); const err = fn(r.game, i); if (err) return ok(cb, { err }); send(r); ok(cb); };
   sock.on("construir", (d, cb) => run(cb, (g, i) => build(g, i, +d?.i)));
   sock.on("compralivre", (d, cb) => run(cb, (g, i) => freeBuy(g, i, +d?.i)));
+  sock.on("hipotecar", (d, cb) => run(cb, (g, i) => mortgageProp(g, i, +d?.i)));
+  sock.on("pagarhipoteca", (d, cb) => run(cb, (g, i) => unmortgageProp(g, i, +d?.i)));
   sock.on("leiloar", (d, cb) => run(cb, (g, i) => auctionStart(g, i, +d?.i, d?.value, Date.now())));
   sock.on("emprestimo", (d, cb) => run(cb, (g, i) => {
     const k = String(d?.kind);

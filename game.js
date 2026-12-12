@@ -46,7 +46,7 @@ function newGame(lobby) {
   const order = [...lobby].sort(() => Math.random() - 0.5);
   const g = {
     players: order.map((p) => ({ pid: p.pid, name: p.name, color: p.color, pos: 0, money: START, jail: false, out: false, cards: [], lock: 0 })),
-    own: {}, houses: {}, deck: [], anns: [], annId: 0, round: 1, loans: [], offers: [], desist: null, over: null, loanId: 0, built: 0, neg: null, turn: 0, pot: 0, phase: "roll", dice: [1, 1], dbl: 0, again: false, log: [], msg: "", seq: 0,
+    own: {}, houses: {}, deck: [], anns: [], annId: 0, mort: {}, round: 1, loans: [], offers: [], desist: null, over: null, loanId: 0, built: 0, neg: null, turn: 0, pot: 0, phase: "roll", dice: [1, 1], dbl: 0, again: false, log: [], msg: "", seq: 0,
   };
   log(g, `Partida começou! Ordem: ${order.map((p) => p.name).join(", ")}.`);
   g.msg = `Vez de ${g.players[0].name}. Role os dados!`;
@@ -67,6 +67,7 @@ function log(g, t) { g.log.unshift(t); g.log = g.log.slice(0, 40); }
 const cur = (g) => g.players[g.turn];
 function rentOf(g, i, sum) {
   const s = SP[i], o = g.own[i];
+  if (g.mort[i]) return 0;
   if (s.t === "c") { const n = Object.keys(g.own).filter((k) => SP[k].t === "c" && g.own[k] === o).length; return sum * 5 * n; }
   const h = g.houses[i] || 0;
   if (h) return s.rent[h];
@@ -77,14 +78,15 @@ function move(g, n) {
   const p = cur(g);
   for (let k = 0; k < n; k++) { p.pos = (p.pos + 1) % 40; if (p.pos === 0) { p.money += GO; log(g, `${p.name} passou pelo Início e recebeu ${fmt(GO)}.`); } }
 }
-function sendJail(g, p) { p.pos = 10; p.jail = true; g.dbl = 0; }
+function sendJail(g, p) { p.pos = 10; p.jail = true; p.jailTries = 0; g.dbl = 0; }
 function land(g, sum, dbl) {
   const p = cur(g), s = SP[p.pos];
   g.again = dbl;
   if (s.t === "p" || s.t === "c") {
     const o = g.own[p.pos];
     if (o === undefined) { g.phase = "buy"; g.msg = `${p.name} parou em ${s.n}. Está à venda por ${fmt(s.p)}.`; ann(g, "prop", s.n, `${p.name} parou aqui. À venda por ${fmt(s.p)}.`, s.g); return; }
-    if (o !== g.turn) { const r = rentOf(g, p.pos, sum), ow = g.players[o]; p.money -= r; ow.money += r; g.msg = `${p.name} pagou ${fmt(r)} de aluguel a ${ow.name}.`; log(g, g.msg); ann(g, "rent", s.n, g.msg, s.g); }
+    if (o !== g.turn && g.mort[p.pos]) { g.msg = `${s.n} está hipotecada: ${p.name} não paga aluguel.`; log(g, g.msg); ann(g, "sorte", s.n, g.msg, s.g); }
+    else if (o !== g.turn) { const r = rentOf(g, p.pos, sum), ow = g.players[o]; p.money -= r; ow.money += r; g.msg = `${p.name} pagou ${fmt(r)} de aluguel a ${ow.name}.`; log(g, g.msg); ann(g, "rent", s.n, g.msg, s.g); }
     else g.msg = `${p.name} está em casa, em ${s.n}.`;
   } else if (s.t === "sr") {
     const c = draw(g), S = c.k === "s";
@@ -140,14 +142,18 @@ function act(g, idx, a, guess) {
   else if (a === "esc" && g.phase === "jail") {
     const n = Math.max(2, Math.min(12, Math.round(+guess) || 7));
     const d = [d6(), d6()], sum = d[0] + d[1]; g.dice = d;
-    if (sum === n) { ann(g, "sorte", "Fugiu!", `${p.name} cantou ${n} e acertou. Pagou ${fmt(BRIBE)} de propina.`); p.money -= BRIBE; p.jail = false; log(g, `${p.name} cantou ${n}, saiu ${sum} e fugiu pagando ${fmt(BRIBE)} de propina.`); move(g, sum); land(g, sum, false); g.msg = `Fugiu! ` + g.msg; }
-    else { g.msg = `${p.name} cantou ${n}, mas saiu ${sum}. Continua preso.`; log(g, g.msg); g.phase = "end"; }
+    const out = (title, text) => { p.jail = false; p.jailTries = 0; log(g, text); ann(g, "sorte", title, text); move(g, sum); land(g, sum, false); g.again = false; if (g.phase === "roll") g.phase = "end"; g.msg = `${title} ` + g.msg; };
+    p.jailTries = (p.jailTries || 0) + 1;
+    if (sum === n) { p.money -= BRIBE; out("Fugiu!", `${p.name} cantou ${n}, saiu ${sum} e fugiu pagando ${fmt(BRIBE)} de propina.`); }
+    else if (d[0] === d[1]) out("Dupla!", `${p.name} tirou dupla (${d[0]} + ${d[1]}) e saiu da Prisão.`);
+    else if (p.jailTries >= 3) { p.money -= BRIBE; out("Cumpriu a pena", `${p.name} completou 3 rodadas preso, pagou ${fmt(BRIBE)} e saiu.`); }
+    else { g.msg = `${p.name} cantou ${n}, mas saiu ${sum}. Continua preso (tentativa ${p.jailTries} de 3).`; log(g, g.msg); g.phase = "end"; }
   } else if (a === "hc" && g.phase === "jail") {
     const k = p.cards.indexOf("hc"); if (k < 0) return "Você não tem Habeas Corpus.";
-    p.cards.splice(k, 1); p.jail = false; g.phase = "roll";
+    p.cards.splice(k, 1); p.jail = false; p.jailTries = 0; g.phase = "roll";
     g.msg = `${p.name} usou o Habeas Corpus e está livre. Role os dados!`; log(g, g.msg); ann(g, "sorte", "Habeas Corpus", `${p.name} saiu da Prisão.`);
   } else if (a === "next" && g.phase === "end") {
-    if (p.money < 0) return "Você está devendo ao Banco. Venda casas, faça um leilão, peça um empréstimo ou desista antes de passar a vez.";
+    if (p.money < 0) return "Você está devendo ao Banco. Venda casas, hipoteque propriedades, faça um leilão, peça um empréstimo ou desista antes de passar a vez.";
     nextTurn(g);
   }
   else return "Ação inválida agora.";
@@ -164,9 +170,10 @@ function canBuild(g, idx, i) {
   const grp = groupOf(s.g);
   if (!grp.every((k) => g.own[k] === idx)) return `Você precisa ter todas as ruas do grupo (${grp.map((k) => SP[k].n).join(", ")}).`;
   if ((g.houses[i] || 0) >= 5) return "Essa rua já tem hotel.";
+  if (SP[p.pos].g !== s.g) return `Para construir aqui, você precisa estar parado em uma rua do grupo (${grp.map((k) => SP[k].n).join(", ")}).`;
+  if (grp.some((k) => g.mort[k])) return "Pague a hipoteca das ruas desse grupo antes de construir.";
   if (g.round < g.players[idx].lock) return "Você vendeu casas ao Banco: só pode construir de novo na próxima rodada.";
-  const lim = grp.length === 3 ? 3 : 2;
-  if (g.built >= lim) return `Limite de ${lim} construções nesta rodada.`;
+  if (g.built >= 2) return "Limite de 2 construções por turno.";
   if (p.money < s.h) return "Dinheiro insuficiente.";
   return null;
 }
@@ -201,6 +208,28 @@ function freeBuy(g, idx, i) {
   if (g.phase === "buy" && SP[p.pos] === s) finish(g);
   g.msg = `${p.name} usou a Compra Livre e comprou ${s.n}!`; log(g, g.msg); ann(g, "prop", "Compra Livre", `${p.name} comprou ${s.n} por ${fmt(s.p)}.`, s.g);
   g.seq++;
+}
+
+/* ---------- Hipoteca no Banco ---------- */
+const MORT = (i) => Math.round(SP[i].p / 2), UNMORT = (i) => Math.round(SP[i].p * 0.55);
+function mortgageProp(g, idx, i) {
+  const s = SP[i], p = g.players[idx];
+  if (g.over) return "A partida acabou.";
+  if (g.neg) return "Jogo pausado: há uma negociação em andamento.";
+  if (!s || g.own[i] !== idx) return "Essa propriedade não é sua.";
+  if (g.mort[i]) return "Essa propriedade já está hipotecada.";
+  if (s.g && groupOf(s.g).some((k) => g.houses[k])) return "Venda as casas desse grupo ao Banco antes de hipotecar.";
+  g.mort[i] = true; p.money += MORT(i);
+  g.msg = `${p.name} hipotecou ${s.n} e recebeu ${fmt(MORT(i))} do Banco.`; log(g, g.msg); ann(g, "reves", "Hipoteca", g.msg, s.g); g.seq++;
+}
+function unmortgageProp(g, idx, i) {
+  const s = SP[i], p = g.players[idx];
+  if (g.neg) return "Jogo pausado: há uma negociação em andamento.";
+  if (!s || g.own[i] !== idx) return "Essa propriedade não é sua.";
+  if (!g.mort[i]) return "Essa propriedade não está hipotecada.";
+  if (p.money < UNMORT(i)) return "Dinheiro insuficiente.";
+  delete g.mort[i]; p.money -= UNMORT(i);
+  log(g, `${p.name} pagou a hipoteca de ${s.n} (${fmt(UNMORT(i))}).`); g.seq++;
 }
 
 /* ---------- Negociação e leilão ---------- */
@@ -326,7 +355,7 @@ function loanPay(g, idx, id, value) {
 const mortgage = (i) => Math.round(SP[i].p / 2);
 function holdings(g, idx) { return Object.keys(g.own).map(Number).filter((i) => g.own[i] === idx); }
 function boardValue(g, idx) { return holdings(g, idx).reduce((t, i) => t + SP[i].p + (g.houses[i] || 0) * (SP[i].h || 0), 0); }
-function bankValue(g, idx) { return holdings(g, idx).reduce((t, i) => t + mortgage(i) + Math.round((g.houses[i] || 0) * (SP[i].h || 0) / 2), 0); }
+function bankValue(g, idx) { return holdings(g, idx).reduce((t, i) => t + (g.mort[i] ? 0 : mortgage(i)) + Math.round((g.houses[i] || 0) * (SP[i].h || 0) / 2), 0); }
 function eliminate(g, idx, why) {
   const p = g.players[idx]; p.out = true; p.jail = false;
   // dívidas com quem saiu passam a ser pagas ao Banco
@@ -350,7 +379,7 @@ function desist(g, idx, mode, to) {
   if (g.neg && (g.neg.owner === idx || g.neg.buyer === idx || g.neg.leader === idx)) return "Termine a negociação em andamento antes.";
   if (mode === "banco") {
     const v = bankValue(g, idx); p.money += v;
-    for (const i of holdings(g, idx)) { delete g.own[i]; delete g.houses[i]; }
+    for (const i of holdings(g, idx)) { delete g.own[i]; delete g.houses[i]; delete g.mort[i]; }
     g.desist = null;
     eliminate(g, idx, `${p.name} desistiu e vendeu tudo ao Banco pela hipoteca (${fmt(v)}).`);
   } else if (mode === "jogador") {
@@ -374,4 +403,4 @@ function desistReply(g, idx, kind) {
   g.seq++;
 }
 
-module.exports = { auctionStart, loanOffer, loanReply, loanPay, desist, desistReply, boardValue, bankValue, SP, START, newGame, act, build, sellHouse, freeBuy, negStart, negReply, negTimeout };
+module.exports = { mortgageProp, unmortgageProp, auctionStart, loanOffer, loanReply, loanPay, desist, desistReply, boardValue, bankValue, SP, START, newGame, act, build, sellHouse, freeBuy, negStart, negReply, negTimeout };
