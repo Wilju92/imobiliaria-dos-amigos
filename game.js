@@ -85,7 +85,8 @@ function land(g, sum, dbl) {
   if (s.t === "p" || s.t === "c") {
     const o = g.own[p.pos];
     if (o === undefined) { g.phase = "buy"; g.msg = `${p.name} parou em ${s.n}. Está à venda por ${fmt(s.p)}.`; ann(g, "prop", s.n, `${p.name} parou aqui. À venda por ${fmt(s.p)}.`, s.g); return; }
-    if (o !== g.turn && g.mort[p.pos]) { g.msg = `${s.n} está hipotecada: ${p.name} não paga aluguel.`; log(g, g.msg); ann(g, "sorte", s.n, g.msg, s.g); }
+    if (o !== g.turn && g.players[o].jail) { g.msg = `${g.players[o].name} está preso e não recebe aluguel de ${s.n}.`; log(g, g.msg); ann(g, "jail", s.n, g.msg, s.g); }
+    else if (o !== g.turn && g.mort[p.pos]) { g.msg = `${s.n} está hipotecada: ${p.name} não paga aluguel.`; log(g, g.msg); ann(g, "sorte", s.n, g.msg, s.g); }
     else if (o !== g.turn) { const r = rentOf(g, p.pos, sum), ow = g.players[o]; p.money -= r; ow.money += r; g.msg = `${p.name} pagou ${fmt(r)} de aluguel a ${ow.name}.`; log(g, g.msg); ann(g, "rent", s.n, g.msg, s.g); }
     else g.msg = `${p.name} está em casa, em ${s.n}.`;
   } else if (s.t === "sr") {
@@ -173,7 +174,8 @@ function canBuild(g, idx, i) {
   if (SP[p.pos].g !== s.g) return `Para construir aqui, você precisa estar parado em uma rua do grupo (${grp.map((k) => SP[k].n).join(", ")}).`;
   if (grp.some((k) => g.mort[k])) return "Pague a hipoteca das ruas desse grupo antes de construir.";
   if (g.round < g.players[idx].lock) return "Você vendeu casas ao Banco: só pode construir de novo na próxima rodada.";
-  if (g.built >= 2) return "Limite de 2 construções por turno.";
+  const lim = grp.length === 3 ? 3 : 2;
+  if (g.built >= lim) return `Limite de ${lim} construções por turno neste grupo.`;
   if (p.money < s.h) return "Dinheiro insuficiente.";
   return null;
 }

@@ -220,6 +220,15 @@ dialog::backdrop{background:#0008}
 .sp.mort{background:repeating-linear-gradient(135deg,var(--paper) 0 6px,var(--paper2) 6px 12px);opacity:.7}
 .sp.mort .nm::after{content:" (hip.)";font-weight:400}
 @media(max-width:640px){.sp.mort .nm::after{content:none}}
+#negbox{padding-top:0;overflow:hidden}
+.nhead{margin:0 -18px 6px;padding:10px 18px;background:var(--g);color:#fff;text-shadow:0 1px 2px #0007;display:flex;flex-direction:column}
+.nhead span{font-size:13px;font-weight:800;opacity:.9}.nhead b{font-family:"Baloo 2";font-size:24px;line-height:1.1}.nhead small{font-size:12px;opacity:.9}
+#negbox h3{margin-top:-4px;font-size:18px}
+/* janela da propriedade com cara de carta de título */
+#dlg{max-width:min(380px,94vw)}
+#dlg .dh{padding:20px 18px 16px;border-bottom:6px solid #0002}
+#dlg .dh h3{font-size:26px;text-align:center}
+#dlg .db table td{padding:5px 2px}
 </style>
 </head>
 <body>
@@ -487,7 +496,7 @@ function queueAnns(){
 function moving(){return R.game.players.some(p=>shown[p.pid]!==undefined&&shown[p.pid]!==p.pos)}
 function moveLeft(){let m=0;for(const p of R.game.players){const f=shown[p.pid];if(f!==undefined){const d=(p.pos-f+40)%40;if(d<=12)m=Math.max(m,d)}}return reduce?0:m*190+150}
 function nextAnn(){
-  if(annBusy)return;const a=annQ.shift();const box=$("ann");
+  if(annBusy)return;if(R?.game?.neg)annQ=[];const a=annQ.shift();const box=$("ann");
   if(!a){box.hidden=true;return}
   annBusy=true;const[ic,c0]=AK[a.kind]||AK.prop,col=a.color&&G[a.color]?G[a.color]:c0;
   box.innerHTML=`<div class="annc" style="--ac:${col}" role="alert"><div class="ah"><div class="ai">${ic}</div><h3>${esc(a.title)}</h3></div><p>${esc(a.text)}</p><div class="bar"></div></div>`;
@@ -508,7 +517,7 @@ function renderNeg(){
   let h="";
   if(n.stage==="deal"){
     const party=mi===n.buyer||mi===n.owner,other=mi===n.buyer?O:B;
-    h=`<h3><span>Negociação</span><span class="clock" id="nclock"></span></h3>
+    h=`<div class="nhead" style="--g:${s.g?G[s.g]:"#555"}"><span>Negociação</span><b>${esc(s.n)}</b>${s.g?`<small>${GN[s.g]}</small>`:"<small>Companhia</small>"}</div><h3><span></span><span class="clock" id="nclock"></span></h3>
     <p><b>${esc(B.name)}</b> quer comprar <b>${esc(s.n)}</b> de <b>${esc(O.name)}</b>. O jogo fica pausado até o acordo.</p>
     <p>Proposta atual, feita por ${esc(g.players[n.by].name)}:<br><span class="big">${fmt(n.value)}</span></p>`;
     if(party){
@@ -518,7 +527,7 @@ function renderNeg(){
     }else h+=`<p class="note">Se eles fecharem, abre um leilão e você pode cobrir a oferta.</p>`;
   }else{
     const L=n.leader==null?null:g.players[n.leader],step=L?10:0;
-    h=`<h3><span>Leilão: ${esc(s.n)}</span><span class="clock" id="nclock"></span></h3>
+    h=`<div class="nhead" style="--g:${s.g?G[s.g]:"#555"}"><span>Leilão</span><b>${esc(s.n)}</b>${s.g?`<small>${GN[s.g]}</small>`:"<small>Companhia</small>"}</div><h3><span></span><span class="clock" id="nclock"></span></h3>
     <p>${L?`Maior lance, de <b>${esc(L.name)}</b>`:`Dono: <b>${esc(O.name)}</b>. Lance inicial`}:<br><span class="big">${fmt(n.value)}</span></p>`;
     if(mi===n.owner)h+=`<p class="note">Você é o dono: o valor do maior lance vai para você.</p>`;
     else if(meP?.out)h+=`<p class="note">Você saiu da partida.</p>`;
@@ -566,7 +575,7 @@ function fillSpace(i){
       acts+=`<button class="btn" data-d="construir" ${h>=5?"disabled":""}>${h===4?"Construir hotel":"Construir casa"} (${fmt(s.h)})</button>`;
       if(g.round<(g.players[mi].lock||0))acts+=`<p class="note" style="margin:0">Você vendeu casas: só constrói de novo na próxima rodada.</p>`;
       if(h)acts+=`<button class="btn alt" data-d="vender">Vender ${h===5?"hotel":"uma casa"} ao Banco (${fmt(Math.round(s.h/2))})</button>`;
-      acts+=`<p class="note" style="margin:0">Você só constrói na sua vez, parado em uma rua deste grupo, até 2 construções por turno. Já fez ${g.turn===mi?g.built:0} neste turno.</p>`;
+      acts+=`<p class="note" style="margin:0">Você só constrói na sua vez, parado em uma rua deste grupo, até ${groupOf(s.g).length} construções por turno. Já fez ${g.turn===mi?g.built:0} neste turno.</p>`;
     }
     if(o===mi&&!g.neg){const mv=Math.round(s.p/2),um=Math.round(s.p*.55);
       if(g.mort[i])acts+=`<button class="btn" data-d="pagarhipoteca">Pagar hipoteca (${fmt(um)})</button><p class="note" style="margin:0">Hipotecada: ninguém paga aluguel aqui até você quitar.</p>`;

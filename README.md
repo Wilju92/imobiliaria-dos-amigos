@@ -12,9 +12,10 @@ Cada jogador começa com **R$ 2.558.000**.
 ## Regras da casa já implementadas
 - Dinheiro dos reveses do Sorte ou Revés vai para o acumulado do **Feriado**.
 - Saída da Prisão: Habeas Corpus; cantar a soma certa (paga R$ 50 mil de propina); tirar dupla; ou, após 3 rodadas preso, pagar R$ 50 mil.
+- Quem está preso não recebe aluguel, não negocia e não participa de leilão.
 - Hipoteca: qualquer propriedade sem casas pode ser hipotecada no Banco pela metade do preço (sem aluguel enquanto hipotecada); para quitar paga-se 55%.
 
-- Casas: precisa ter o grupo todo e estar parado em uma rua do grupo; até 2 construções por turno; 4 casas e depois hotel.
+- Casas: precisa ter o grupo todo e estar parado em uma rua do grupo; até 2 construções por turno em grupos de 2 ruas e 3 em grupos de 3; 4 casas e depois hotel.
 - Cartas especiais no Sorte ou Revés: Habeas Corpus (sai da Prisão sem pagar) e Compra Livre (compra qualquer propriedade do Banco na sua vez), além de aniversário, avance até o Início, volte 3 casas e vá para a Prisão.
 - Avisos animados de 5 segundos aparecem para todos quando alguém cai numa propriedade, tira Sorte ou Revés, vai preso etc.
 - Negociação: clique numa propriedade com dono, faça uma oferta; o jogo pausa por até 120 s. Fechado o acordo, abre um leilão de 10 s (reinicia a cada lance, mínimo de R$ 10 mil a mais).
