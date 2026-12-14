@@ -3,9 +3,9 @@ const G = { roxo: 1, ceu: 1, rosa: 1, lar: 1, ver: 1, ama: 1, vde: 1, azu: 1 };
 // Aluguel: [sem casa, 1, 2, 3, 4 casas, hotel]. Tabela própria do jogo.
 const r5 = (v) => Math.max(5, Math.round(v / 5) * 5);
 const P = (n, g, p) => {
-  const base = Math.max(4, Math.round(p / 12));
+  const base = Math.max(5, Math.round(p * 0.075));
   const h = p <= 120 ? 50 : p <= 200 ? 100 : p <= 280 ? 150 : 200;
-  return { t: "p", n, g, p, h, rent: [base, ...[5, 14, 38, 50, 62].map((m) => r5(base * m))] };
+  return { t: "p", n, g, p, h, rent: [base, ...[5, 15, 35, 43, 50].map((m) => r5(base * m))] };
 };
 const SR = { t: "sr", n: "Sorte ou Revés" };
 const C = (n) => ({ t: "c", n, p: 180 });
