@@ -575,7 +575,7 @@ function fillSpace(i){
       acts+=`<button class="btn" data-d="construir" ${h>=5?"disabled":""}>${h===4?"Construir hotel":"Construir casa"} (${fmt(s.h)})</button>`;
       if(g.round<(g.players[mi].lock||0))acts+=`<p class="note" style="margin:0">Você vendeu casas: só constrói de novo na próxima rodada.</p>`;
       if(h)acts+=`<button class="btn alt" data-d="vender">Vender ${h===5?"hotel":"uma casa"} ao Banco (${fmt(Math.round(s.h/2))})</button>`;
-      acts+=`<p class="note" style="margin:0">Você só constrói na sua vez, parado em uma rua deste grupo, até ${groupOf(s.g).length} construções por turno. Já fez ${g.turn===mi?g.built:0} neste turno.</p>`;
+      acts+=`<p class="note" style="margin:0">Você só constrói na sua vez, parado em uma rua deste grupo, precisa de 2 ruas do grupo; com 2 ruas são 2 construções por turno, com 3 ruas são 3. Já fez ${g.turn===mi?g.built:0} neste turno.</p>`;
     }
     if(o===mi&&!g.neg){const mv=Math.round(s.p/2),um=Math.round(s.p*.55);
       if(g.mort[i])acts+=`<button class="btn" data-d="pagarhipoteca">Pagar hipoteca (${fmt(um)})</button><p class="note" style="margin:0">Hipotecada: ninguém paga aluguel aqui até você quitar.</p>`;

@@ -169,13 +169,14 @@ function canBuild(g, idx, i) {
   if (idx !== g.turn) return "Você só constrói na sua vez.";
   if (g.own[i] !== idx) return "Essa rua não é sua.";
   const grp = groupOf(s.g);
-  if (!grp.every((k) => g.own[k] === idx)) return `Você precisa ter todas as ruas do grupo (${grp.map((k) => SP[k].n).join(", ")}).`;
+  const mine = grp.filter((k) => g.own[k] === idx).length;
+  if (mine < 2) return `Você precisa ter pelo menos 2 ruas deste grupo (${grp.map((k) => SP[k].n).join(", ")}).`;
   if ((g.houses[i] || 0) >= 5) return "Essa rua já tem hotel.";
   if (SP[p.pos].g !== s.g) return `Para construir aqui, você precisa estar parado em uma rua do grupo (${grp.map((k) => SP[k].n).join(", ")}).`;
   if (grp.some((k) => g.mort[k])) return "Pague a hipoteca das ruas desse grupo antes de construir.";
   if (g.round < g.players[idx].lock) return "Você vendeu casas ao Banco: só pode construir de novo na próxima rodada.";
-  const lim = grp.length === 3 ? 3 : 2;
-  if (g.built >= lim) return `Limite de ${lim} construções por turno neste grupo.`;
+  const lim = mine;
+  if (g.built >= lim) return `Com ${mine} ruas deste grupo, o limite é ${lim} construções por turno.`;
   if (p.money < s.h) return "Dinheiro insuficiente.";
   return null;
 }
